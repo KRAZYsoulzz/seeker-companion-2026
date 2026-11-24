@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+.agent/
+dist/
+web-build/
+/ios
+/android
+*.log
+build_log*
+*_updates.json
+.DS_Store
