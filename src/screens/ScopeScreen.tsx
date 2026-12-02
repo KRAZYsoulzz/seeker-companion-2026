@@ -1,7 +1,8 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput, Modal,
-  StyleSheet, Platform, KeyboardAvoidingView, Alert, Share, Keyboard
+  StyleSheet, Platform, KeyboardAvoidingView, Alert, Share, Keyboard,
+  AppState, PermissionsAndroid, Linking
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -16,6 +17,8 @@ import {
   emptyScopeElevations,
 } from '../logic/store';
 import { parseDamageSpeech, formatDamageUtterance } from '../logic/scopeParser';
+import { ScopeOverlay } from '../../modules/scope-overlay';
+import { ANDROID_LATEST_APK_URL, ANDROID_LATEST_VERSION } from '../config/release';
 
 interface ElevationMeta {
   id: ElevationId;
@@ -268,9 +271,14 @@ export default function ScopeScreen() {
   const updateScopeItem = useAppStore((s) => s.updateScopeItem);
   const removeScopeItem = useAppStore((s) => s.removeScopeItem);
   const clearAllScope = useAppStore((s) => s.clearAllScope);
+  const replaceScopeElevations = useAppStore((s) => s.replaceScopeElevations);
 
   const elevations = rawElevations || emptyScopeElevations();
+  const overlaySupported = ScopeOverlay.isAvailable();
 
+  const [hudRunning, setHudRunning] = useState(() => (overlaySupported ? ScopeOverlay.isRunning() : false));
+  const [hasOverlayPerm, setHasOverlayPerm] = useState(() => (overlaySupported ? ScopeOverlay.hasOverlayPermission() : false));
+  const [hasMicPerm, setHasMicPerm] = useState(() => (overlaySupported ? ScopeOverlay.hasMicPermission() : false));
   const [editorOpen, setEditorOpen] = useState(false);
   const [activeElevation, setActiveElevation] = useState<ElevationId>('front');
   const [editingItem, setEditingItem] = useState<ScopeDamageItem | null>(null);
@@ -281,6 +289,140 @@ export default function ScopeScreen() {
 
   const diagramShotRef = useRef<ViewShot>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipNextNativePush = useRef(false);
+  const hasHydratedNative = useRef(false);
+
+  // Sync from Android native Floating HUD into Zustand on mount, live events, and resume
+  useEffect(() => {
+    if (!overlaySupported) return;
+
+    const refreshStatus = () => {
+      setHudRunning(ScopeOverlay.isRunning());
+      setHasOverlayPerm(ScopeOverlay.hasOverlayPermission());
+      setHasMicPerm(ScopeOverlay.hasMicPermission());
+    };
+
+    const pullFromNative = () => {
+      const json = ScopeOverlay.getItemsJson();
+      if (!json) return;
+      try {
+        const parsed = JSON.parse(json) as ScopeElevations;
+        const nativeCount =
+          (parsed.front?.length || 0) +
+          (parsed.right?.length || 0) +
+          (parsed.back?.length || 0) +
+          (parsed.left?.length || 0);
+        const cur = useAppStore.getState().scopeElevations || emptyScopeElevations();
+        const curStr = JSON.stringify(cur);
+        const nextStr = JSON.stringify({
+          front: parsed.front || [],
+          right: parsed.right || [],
+          back: parsed.back || [],
+          left: parsed.left || [],
+        });
+        // On very first launch of new APK, seed native from JS if native is empty
+        if (!hasHydratedNative.current && nativeCount === 0 && curStr !== nextStr) {
+          hasHydratedNative.current = true;
+          ScopeOverlay.setItemsJson(curStr);
+          return;
+        }
+        hasHydratedNative.current = true;
+        if (nextStr !== curStr) {
+          skipNextNativePush.current = true;
+          replaceScopeElevations(parsed);
+        }
+      } catch {}
+    };
+
+    refreshStatus();
+    pullFromNative();
+
+    const unsubScope = ScopeOverlay.subscribeScopeUpdated((json) => {
+      try {
+        const parsed = JSON.parse(json) as ScopeElevations;
+        skipNextNativePush.current = true;
+        replaceScopeElevations(parsed);
+      } catch {}
+    });
+    const unsubState = ScopeOverlay.subscribeStateChanged((running) => {
+      setHudRunning(running);
+    });
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        refreshStatus();
+        pullFromNative();
+      }
+    });
+
+    return () => {
+      unsubScope();
+      unsubState();
+      appSub.remove();
+    };
+  }, [overlaySupported, replaceScopeElevations]);
+
+  // Push JS edits into native Floating HUD repository
+  useEffect(() => {
+    if (!overlaySupported || !hasHydratedNative.current) return;
+    if (skipNextNativePush.current) {
+      skipNextNativePush.current = false;
+      return;
+    }
+    ScopeOverlay.setItemsJson(JSON.stringify(elevations));
+  }, [overlaySupported, elevations]);
+
+  const handleToggleHud = async () => {
+    if (!overlaySupported) return;
+    if (hudRunning) {
+      ScopeOverlay.stopOverlay();
+      setHudRunning(false);
+      showToast('Floating HUD stopped');
+      return;
+    }
+
+    if (!ScopeOverlay.hasOverlayPermission()) {
+      Alert.alert(
+        'Overlay Permission Needed',
+        'Allow Seeker Companion to display over other apps so the floating bar can sit over your camera or CRM.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => ScopeOverlay.requestOverlayPermission() },
+        ]
+      );
+      return;
+    }
+
+    if (!ScopeOverlay.hasMicPermission()) {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+        {
+          title: 'Microphone Permission',
+          message: 'Needed for Hold-to-Talk damage dictation on the floating Scope HUD.',
+          buttonPositive: 'Allow',
+        }
+      );
+      const ok = granted === PermissionsAndroid.RESULTS.GRANTED;
+      setHasMicPerm(ok);
+      if (!ok) {
+        Alert.alert('Microphone Required', 'Enable microphone permission to use Push-to-Talk dictation.');
+        return;
+      }
+    }
+
+    // Request notification permission on Android 13+ (best-effort)
+    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
+      try {
+        await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS' as any);
+      } catch {}
+    }
+
+    ScopeOverlay.setItemsJson(JSON.stringify(elevations));
+    const started = ScopeOverlay.startOverlay();
+    setHudRunning(started);
+    if (started) {
+      showToast('Floating HUD active');
+    }
+  };
 
   const totalCount =
     (elevations.front?.length || 0) +
@@ -501,6 +643,83 @@ export default function ScopeScreen() {
       )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scrollContent}>
+        {/* Android-only Floating HUD Control Card (hidden on iOS & Web) */}
+        {overlaySupported && (
+          <View style={s.hudCardWrap}>
+            <LinearGradient colors={['#242830', '#1A1D24']} style={s.hudCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+              <View style={s.hudTopRow}>
+                <View style={{ flex: 1 }}>
+                  <View style={s.hudTitleRow}>
+                    <Ionicons name="mic-outline" size={16} color="#E2C275" />
+                    <Text style={s.hudTitle}>Floating Scope HUD</Text>
+                    <View style={[s.hudStatusPill, hudRunning && s.hudStatusPillActive]}>
+                      <View style={[s.hudDot, hudRunning && s.hudDotActive]} />
+                      <Text style={[s.hudStatusText, hudRunning && s.hudStatusTextActive]}>
+                        {hudRunning ? 'ACTIVE' : 'OFF'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={s.hudSub}>
+                    {hudRunning
+                      ? 'Overlay is running over your other apps. Hold F / R / B / L to dictate.'
+                      : 'Launch the floating Hold-to-Talk bar over your camera or CRM app.'}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity onPress={handleToggleHud} activeOpacity={0.85} style={{ marginTop: 10 }}>
+                <LinearGradient
+                  colors={hudRunning ? ['#3A1E20', '#261416'] : ['#E5C87E', '#C4A836']}
+                  style={[s.hudBtn, hudRunning && s.hudBtnStop]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                >
+                  <Ionicons
+                    name={hudRunning ? 'stop-circle-outline' : 'radio-button-on'}
+                    size={17}
+                    color={hudRunning ? '#F87171' : '#2A240A'}
+                    style={{ marginRight: 7 }}
+                  />
+                  <Text style={[s.hudBtnText, hudRunning && { color: '#F87171' }]}>
+                    {hudRunning
+                      ? 'Stop Floating HUD'
+                      : !hasOverlayPerm
+                        ? 'Enable Overlay & Launch HUD'
+                        : !hasMicPerm
+                          ? 'Allow Mic & Launch HUD'
+                          : 'Launch Floating HUD'}
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </LinearGradient>
+          </View>
+        )}
+
+        {/* Android-only APK Upgrade Banner (shown ONLY on older Android APKs without Floating HUD) */}
+        {Platform.OS === 'android' && !overlaySupported && !!ANDROID_LATEST_APK_URL && (
+          <View style={s.hudCardWrap}>
+            <LinearGradient colors={['#292313', '#1B1D24']} style={[s.hudCard, { borderColor: '#5C4A1E' }]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+              <View style={s.hudTitleRow}>
+                <Ionicons name="sparkles" size={15} color="#E2C275" />
+                <Text style={[s.hudTitle, { color: '#E2C275' }]}>New APK Available ({ANDROID_LATEST_VERSION})</Text>
+              </View>
+              <Text style={s.hudSub}>
+                Install the updated Android APK to unlock the Floating Scope HUD & Push-to-Talk voice dictation over other apps.
+              </Text>
+              <TouchableOpacity
+                onPress={() => Linking.openURL(ANDROID_LATEST_APK_URL)}
+                activeOpacity={0.85}
+                style={{ marginTop: 10 }}
+              >
+                <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.hudBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                  <Ionicons name="download-outline" size={17} color="#2A240A" style={{ marginRight: 7 }} />
+                  <Text style={s.hudBtnText}>Download Updated APK</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </LinearGradient>
+          </View>
+        )}
+
         {/* 2x2 Quadrant Board */}
         <View style={s.gridRow}>
           {renderQuadrant(ELEVATIONS[0])}
@@ -708,6 +927,53 @@ const s = StyleSheet.create({
   toastText: { color: '#4ADE80', fontSize: 12.5, fontWeight: '700' },
 
   scrollContent: { paddingHorizontal: 14, paddingBottom: 140 },
+
+  hudCardWrap: { marginBottom: 10 },
+  hudCard: {
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#2E3440',
+  },
+  hudTopRow: { flexDirection: 'row', alignItems: 'center' },
+  hudTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 4 },
+  hudTitle: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '800' },
+  hudSub: { color: '#8E9BAE', fontSize: 12, fontWeight: '500', lineHeight: 17 },
+  hudStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#161920',
+    borderWidth: 1,
+    borderColor: '#2C323E',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    marginLeft: 'auto',
+  },
+  hudStatusPillActive: { backgroundColor: '#132E20', borderColor: '#21543A' },
+  hudDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#555D6A' },
+  hudDotActive: { backgroundColor: '#4ADE80' },
+  hudStatusText: { color: '#8E9BAE', fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  hudStatusTextActive: { color: '#4ADE80' },
+  hudBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#FFEEB5',
+    borderBottomWidth: 1,
+    borderBottomColor: '#8C741D',
+  },
+  hudBtnStop: {
+    borderTopColor: '#572228',
+    borderBottomColor: '#1B0D0E',
+    borderWidth: 1,
+    borderColor: '#572228',
+  },
+  hudBtnText: { color: '#2A240A', fontSize: 13.5, fontWeight: '800' },
 
   gridRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
   quadWrap: { flex: 1 },

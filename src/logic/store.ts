@@ -158,6 +158,7 @@ interface AppState {
   removeScopeItem: (elevation: ElevationId, id: string) => void;
   clearScopeElevation: (elevation: ElevationId) => void;
   clearAllScope: () => void;
+  replaceScopeElevations: (elevations: ScopeElevations) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -315,6 +316,14 @@ export const useAppStore = create<AppState>()(
         };
       }),
       clearAllScope: () => set({ scopeElevations: emptyScopeElevations() }),
+      replaceScopeElevations: (elevations) => set({
+        scopeElevations: {
+          front: elevations.front || [],
+          right: elevations.right || [],
+          back: elevations.back || [],
+          left: elevations.left || [],
+        },
+      }),
     }),
     {
       name: 'seeker-companion-store',

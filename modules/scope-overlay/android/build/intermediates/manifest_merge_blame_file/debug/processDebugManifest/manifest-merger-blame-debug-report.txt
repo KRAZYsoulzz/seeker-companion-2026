@@ -1,0 +1,75 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.seekercompanion.scopeoverlay" >
+4
+5    <uses-sdk android:minSdkVersion="26" />
+6
+7    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+7-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:4:5-78
+7-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:4:22-75
+8    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+8-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:5:5-71
+8-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:5:22-68
+9    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+9-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:6:5-77
+9-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:6:22-74
+10    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+10-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:7:5-77
+10-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:7:22-74
+11    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+11-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:8:5-88
+11-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:8:22-85
+12    <uses-permission android:name="android.permission.VIBRATE" />
+12-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:9:5-66
+12-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:9:22-63
+13
+14    <!-- Required for Android 11+ SpeechRecognizer discovery -->
+15    <queries>
+15-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:12:5-19:15
+16        <intent>
+16-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:13:9-15:18
+17            <action android:name="android.speech.RecognitionService" />
+17-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:14:13-72
+17-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:14:21-69
+18        </intent>
+19        <intent>
+19-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:16:9-18:18
+20            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+20-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:17:13-77
+20-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:17:21-74
+21        </intent>
+22    </queries>
+23
+24    <application>
+24-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:21:5-37:19
+25        <service
+25-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:22:9-26:58
+26            android:name="com.seekercompanion.scopeoverlay.FloatingScopeService"
+26-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:23:13-81
+27            android:enabled="true"
+27-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:24:13-35
+28            android:exported="false"
+28-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:25:13-37
+29            android:foregroundServiceType="microphone" />
+29-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:26:13-55
+30
+31        <provider
+31-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:28:9-36:20
+32            android:name="androidx.core.content.FileProvider"
+32-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:29:13-62
+33            android:authorities="${applicationId}.scopeoverlay.fileprovider"
+33-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:30:13-77
+34            android:exported="false"
+34-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:31:13-37
+35            android:grantUriPermissions="true" >
+35-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:32:13-47
+36            <meta-data
+36-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:33:13-35:60
+37                android:name="android.support.FILE_PROVIDER_PATHS"
+37-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:34:17-67
+38                android:resource="@xml/scope_file_paths" />
+38-->C:\Users\gagee\Downloads\SeekerCompanion2026\modules\scope-overlay\android\src\main\AndroidManifest.xml:35:17-57
+39        </provider>
+40    </application>
+41
+42</manifest>

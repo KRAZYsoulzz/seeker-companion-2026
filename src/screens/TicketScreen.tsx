@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  StyleSheet, Modal, Platform, KeyboardAvoidingView, Alert, AppState, Keyboard
+  StyleSheet, Modal, Platform, KeyboardAvoidingView, Alert, AppState, Keyboard, Linking
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -14,6 +14,8 @@ import { useAppStore, todayStr } from '../logic/store';
 import { services, addons } from '../data/services';
 import { isTimeBilled, priceByTime } from '../logic/pricing';
 import TarpModal from '../components/TarpModal';
+import { ScopeOverlay } from '../../modules/scope-overlay';
+import { ANDROID_LATEST_APK_URL, ANDROID_LATEST_VERSION } from '../config/release';
 
 function confirmAction(title: string, message: string, onConfirm: () => void) {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -433,6 +435,12 @@ export default function TicketScreen() {
   const [milesModalOpen, setMilesModalOpen] = useState(false);
   const [draftOdoStart, setDraftOdoStart] = useState('');
   const [draftOdoEnd, setDraftOdoEnd] = useState('');
+  const [apkBannerDismissed, setApkBannerDismissed] = useState(false);
+  const showApkBanner =
+    Platform.OS === 'android' &&
+    !ScopeOverlay.isAvailable() &&
+    !!ANDROID_LATEST_APK_URL &&
+    !apkBannerDismissed;
   const otaTapCount = useRef(0);
   const otaTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -597,6 +605,34 @@ export default function TicketScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingBottom: 200 }}>
+        {/* Android-only APK Upgrade Banner (shown ONLY on older Android APKs; never on iOS/Web) */}
+        {showApkBanner && (
+          <View style={s.apkBannerWrap}>
+            <LinearGradient colors={['#2B2312', '#1B1E25']} style={s.apkBannerInner} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                <Ionicons name="sparkles" size={15} color="#E2C275" style={{ marginRight: 7 }} />
+                <Text style={s.apkBannerTitle}>New Android Update ({ANDROID_LATEST_VERSION})</Text>
+                <TouchableOpacity onPress={() => setApkBannerDismissed(true)} style={{ marginLeft: 'auto', padding: 2 }}>
+                  <Ionicons name="close" size={16} color="#8E9BAE" />
+                </TouchableOpacity>
+              </View>
+              <Text style={s.apkBannerDesc}>
+                Update your APK to get the new Floating Scope HUD with Hold-to-Talk voice dictation over other apps.
+              </Text>
+              <TouchableOpacity
+                onPress={() => Linking.openURL(ANDROID_LATEST_APK_URL)}
+                activeOpacity={0.85}
+                style={{ marginTop: 10 }}
+              >
+                <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.apkBannerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                  <Ionicons name="download-outline" size={15} color="#2A240A" style={{ marginRight: 6 }} />
+                  <Text style={s.apkBannerBtnText}>Download Updated APK</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </LinearGradient>
+          </View>
+        )}
+
         <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 0.9 }} style={{ backgroundColor: '#13151A', paddingBottom: 20 }}>
       {/* Header with Date Nav */}
       <View style={s.header}>
@@ -719,7 +755,7 @@ export default function TicketScreen() {
             activeOpacity={0.8}
             onPress={handleVersionTap}
           >
-            <Text style={s.otaFooterText}>Seeker Companion · v1.1.0</Text>
+            <Text style={s.otaFooterText}>Seeker Companion · v1.2.0</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -979,4 +1015,12 @@ const s = StyleSheet.create({
   exportBtnText: { color: '#2A240A', fontSize: 16, fontWeight: '800' },
   otaFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, gap: 8 },
   otaFooterText: { color: '#555D6A', fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+
+  // Android-only APK Upgrade Banner
+  apkBannerWrap: { marginHorizontal: 20, marginTop: 14, marginBottom: 4 },
+  apkBannerInner: { borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#5C4A1E' },
+  apkBannerTitle: { color: '#E2C275', fontSize: 14, fontWeight: '800' },
+  apkBannerDesc: { color: '#CBD5E1', fontSize: 12.5, fontWeight: '500', lineHeight: 18 },
+  apkBannerBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 12 },
+  apkBannerBtnText: { color: '#2A240A', fontSize: 13.5, fontWeight: '800' },
 });
