@@ -7,6 +7,11 @@ web-build/
 /android
 modules/*/android/build/
 *.log
+*.apk
+*.jks
+*.keystore
+credentials.json
+android-signing.properties
 build_log*
 *_updates.json
 .DS_Store
