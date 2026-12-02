@@ -1,3 +1,0 @@
-com.seekercompanion.scopeoverlay
-drawable ic_scope_mic
-xml scope_file_paths

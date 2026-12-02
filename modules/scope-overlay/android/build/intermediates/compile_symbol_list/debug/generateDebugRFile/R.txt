@@ -1,2 +1,0 @@
-int drawable ic_scope_mic 0x0
-int xml scope_file_paths 0x0

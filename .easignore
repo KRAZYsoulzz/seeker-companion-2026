@@ -5,6 +5,7 @@ dist/
 web-build/
 /ios
 /android
+modules/*/android/build/
 *.log
 build_log*
 *_updates.json
