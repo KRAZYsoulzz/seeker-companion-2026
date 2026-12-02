@@ -1,0 +1,921 @@
+import React, { useState, useRef, useMemo } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, TextInput, Modal,
+  StyleSheet, Platform, KeyboardAvoidingView, Alert, Share, Keyboard
+} from 'react-native';
+import ViewShot from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  useAppStore,
+  ElevationId,
+  ScopeDamageItem,
+  ScopeElevations,
+  emptyScopeElevations,
+} from '../logic/store';
+import { parseDamageSpeech, formatDamageUtterance } from '../logic/scopeParser';
+
+interface ElevationMeta {
+  id: ElevationId;
+  title: string;
+  accent: string;
+  pillBg: string;
+  pillBorder: string;
+}
+
+const ELEVATIONS: ElevationMeta[] = [
+  { id: 'front', title: 'Front', accent: '#E2C275', pillBg: '#2B2312', pillBorder: '#5C4A1E' },
+  { id: 'right', title: 'Right', accent: '#60A5FA', pillBg: '#162538', pillBorder: '#28466B' },
+  { id: 'back', title: 'Back', accent: '#4ADE80', pillBg: '#132E20', pillBorder: '#21543A' },
+  { id: 'left', title: 'Left', accent: '#C084FC', pillBg: '#261838', pillBorder: '#4A2C70' },
+];
+
+const QUICK_CHIPS = ['SQFT', 'LF', 'FT', 'SQ', 'x2', 'x3', 'x4'];
+
+function confirmClear(title: string, message: string, onConfirm: () => void) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+  } else {
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear All', style: 'destructive', onPress: onConfirm },
+    ]);
+  }
+}
+
+function formatElevationText(items: ScopeDamageItem[]): string {
+  return items.map((i) => i.text).join('\n');
+}
+
+function formatAllElevationsText(elevations: ScopeElevations): string {
+  const sections: string[] = [];
+  for (const meta of ELEVATIONS) {
+    const items = elevations[meta.id] || [];
+    let block = `${meta.title}:\n`;
+    if (items.length === 0) {
+      block += '  (None)';
+    } else {
+      block += items.map((item) => `  • ${item.text.replace(/\n/g, '\n    ')}`).join('\n');
+    }
+    sections.push(block);
+  }
+  return sections.join('\n\n');
+}
+
+// Crisp white 4-quadrant printable inspection sheet matching DiagramExporter.kt
+function PrintableDiagram({
+  elevations,
+  compact = false,
+}: {
+  elevations: ScopeElevations;
+  compact?: boolean;
+}) {
+  const dividerW = compact ? 3 : 10;
+  const pillFont = compact ? 13 : 36;
+  const pillPadH = compact ? 14 : 38;
+  const pillPadV = compact ? 5 : 14;
+  const pillRadius = compact ? 8 : 16;
+
+  const renderQuad = (meta: ElevationMeta) => {
+    const items = elevations[meta.id] || [];
+    const totalLines = items.reduce((acc, it) => acc + it.text.split('\n').length, 0);
+    const baseSize = compact
+      ? totalLines > 10 ? 9 : totalLines > 6 ? 10.5 : 12
+      : totalLines > 10 ? 20 : totalLines > 6 ? 24 : 28;
+
+    return (
+      <View style={[dStyles.quad, { padding: compact ? 8 : 26 }]}>
+        <View
+          style={[
+            dStyles.pill,
+            {
+              paddingHorizontal: pillPadH,
+              paddingVertical: pillPadV,
+              borderRadius: pillRadius,
+              marginBottom: compact ? 8 : 24,
+            },
+          ]}
+        >
+          <Text style={[dStyles.pillText, { fontSize: pillFont }]}>{meta.title}</Text>
+        </View>
+        <View style={dStyles.itemsCol}>
+          {items.map((item) => (
+            <Text
+              key={item.id}
+              style={[
+                dStyles.damageText,
+                {
+                  fontSize: baseSize,
+                  lineHeight: baseSize * 1.28,
+                  marginBottom: compact ? 4 : 10,
+                },
+              ]}
+            >
+              {item.text}
+            </Text>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={dStyles.sheet}>
+      <View style={dStyles.row}>
+        {renderQuad(ELEVATIONS[0])}
+        <View style={[dStyles.vDivider, { width: dividerW }]} />
+        {renderQuad(ELEVATIONS[1])}
+      </View>
+      <View style={[dStyles.hDivider, { height: dividerW }]} />
+      <View style={dStyles.row}>
+        {renderQuad(ELEVATIONS[2])}
+        <View style={[dStyles.vDivider, { width: dividerW }]} />
+        {renderQuad(ELEVATIONS[3])}
+      </View>
+    </View>
+  );
+}
+
+// High-res HTML5 Canvas PNG export for Web (2000x2400 matching DiagramExporter.kt)
+function downloadWebDiagramPng(elevations: ScopeElevations) {
+  if (typeof document === 'undefined') return;
+  const W = 2000;
+  const H = 2400;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  // Cross dividers
+  ctx.strokeStyle = '#1A1A1A';
+  ctx.lineWidth = 36;
+  ctx.beginPath();
+  ctx.moveTo(W / 2, 0);
+  ctx.lineTo(W / 2, H);
+  ctx.moveTo(0, H / 2);
+  ctx.lineTo(W, H / 2);
+  ctx.stroke();
+
+  const quads: { meta: ElevationMeta; x: number; y: number }[] = [
+    { meta: ELEVATIONS[0], x: 0, y: 0 },
+    { meta: ELEVATIONS[1], x: W / 2, y: 0 },
+    { meta: ELEVATIONS[2], x: 0, y: H / 2 },
+    { meta: ELEVATIONS[3], x: W / 2, y: H / 2 },
+  ];
+
+  const halfW = W / 2;
+  const halfH = H / 2;
+
+  for (const { meta, x, y } of quads) {
+    const cx = x + halfW / 2;
+    const topY = y + 60;
+    const pillW = 420;
+    const pillH = 156;
+    const r = 32;
+
+    // Rounded pill
+    ctx.fillStyle = '#5A5E66';
+    ctx.beginPath();
+    ctx.roundRect(cx - pillW / 2, topY, pillW, pillH, r);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 84px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(meta.title, cx, topY + pillH / 2 + 2);
+
+    const items = (elevations[meta.id] || []).map((i) => i.text);
+    if (items.length === 0) continue;
+
+    const maxWidth = halfW - 110;
+    let fontSize = 64;
+    let lineGap = 82;
+    let itemGap = 16;
+
+    const wrap = (txt: string, fSize: number): string[] => {
+      ctx.font = `600 ${fSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      const words = txt.trim().split(/\s+/);
+      const lines: string[] = [];
+      let cur = '';
+      for (const word of words) {
+        const cand = cur ? `${cur} ${word}` : word;
+        if (ctx.measureText(cand).width <= maxWidth) {
+          cur = cand;
+        } else {
+          if (cur) lines.push(cur);
+          cur = word;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    };
+
+    const drawn: { text: string; isNew: boolean }[] = [];
+    items.forEach((item, idx) => {
+      let isNew = idx > 0;
+      for (const sub of item.split('\n')) {
+        for (const w of wrap(sub, fontSize)) {
+          drawn.push({ text: w, isNew });
+          isNew = false;
+        }
+      }
+    });
+
+    const startY = topY + pillH + 88;
+    const availH = y + halfH - startY - 40;
+    const gaps = drawn.filter((d) => d.isNew).length;
+    const neededH = drawn.length * lineGap + gaps * itemGap;
+    if (neededH > availH && drawn.length > 0) {
+      const scale = Math.max(0.55, Math.min(1, availH / neededH));
+      fontSize *= scale;
+      lineGap *= scale;
+      itemGap *= scale;
+    }
+
+    ctx.fillStyle = '#C82333';
+    ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    let curY = startY;
+    for (const line of drawn) {
+      if (line.isNew) curY += itemGap;
+      if (curY > y + halfH - 20) break;
+      ctx.fillText(line.text, cx, curY);
+      curY += lineGap;
+    }
+  }
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = `Seeker_Scope_Sheet_${stamp}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+export default function ScopeScreen() {
+  const rawElevations = useAppStore((s) => s.scopeElevations);
+  const addScopeItems = useAppStore((s) => s.addScopeItems);
+  const updateScopeItem = useAppStore((s) => s.updateScopeItem);
+  const removeScopeItem = useAppStore((s) => s.removeScopeItem);
+  const clearAllScope = useAppStore((s) => s.clearAllScope);
+
+  const elevations = rawElevations || emptyScopeElevations();
+
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [activeElevation, setActiveElevation] = useState<ElevationId>('front');
+  const [editingItem, setEditingItem] = useState<ScopeDamageItem | null>(null);
+  const [draftText, setDraftText] = useState('');
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+
+  const diagramShotRef = useRef<ViewShot>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const totalCount =
+    (elevations.front?.length || 0) +
+    (elevations.right?.length || 0) +
+    (elevations.back?.length || 0) +
+    (elevations.left?.length || 0);
+
+  const showToast = (msg: string) => {
+    setStatusToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setStatusToast(null), 2200);
+  };
+
+  const activeMeta = ELEVATIONS.find((e) => e.id === activeElevation) || ELEVATIONS[0];
+
+  const openAdd = (id: ElevationId) => {
+    setActiveElevation(id);
+    setEditingItem(null);
+    setDraftText('');
+    setEditorOpen(true);
+  };
+
+  const openEdit = (id: ElevationId, item: ScopeDamageItem) => {
+    setActiveElevation(id);
+    setEditingItem(item);
+    setDraftText(item.text);
+    setEditorOpen(true);
+  };
+
+  const closeEditor = () => {
+    Keyboard.dismiss();
+    setEditorOpen(false);
+  };
+
+  const parsedPreview = useMemo(() => {
+    const trimmed = draftText.trim();
+    if (!trimmed) return null;
+    if (editingItem) {
+      const formatted = formatDamageUtterance(trimmed);
+      return formatted && formatted !== trimmed ? [formatted] : null;
+    }
+    const items = parseDamageSpeech(trimmed);
+    if (items.length === 0) return null;
+    if (items.length === 1 && items[0] === trimmed) return null;
+    return items;
+  }, [draftText, editingItem]);
+
+  const handleChipInsert = (token: string) => {
+    setDraftText((prev) => {
+      const needsSpace = prev.length > 0 && !/\s$/.test(prev);
+      const trailing = token.startsWith('x') ? '' : ' ';
+      return `${prev}${needsSpace ? ' ' : ''}${token}${trailing}`;
+    });
+  };
+
+  const handleSave = () => {
+    const trimmed = draftText.trim();
+    if (!trimmed) {
+      Alert.alert('Missing Damage', 'Enter or dictate a damage note first.');
+      return;
+    }
+    if (editingItem) {
+      const formatted = formatDamageUtterance(trimmed) || trimmed;
+      updateScopeItem(activeElevation, editingItem.id, formatted);
+    } else {
+      const parsed = parseDamageSpeech(trimmed);
+      addScopeItems(activeElevation, parsed.length > 0 ? parsed : [trimmed]);
+    }
+    closeEditor();
+  };
+
+  const handleShareText = async (label: string, text: string) => {
+    if (!text.trim()) {
+      showToast(`${label} is empty`);
+      return;
+    }
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`✓ ${label} copied to clipboard`);
+        return;
+      } catch {}
+    }
+    try {
+      await Share.share({ message: text, title: label });
+    } catch (e: any) {
+      Alert.alert('Share Error', e?.message || 'Unable to share text.');
+    }
+  };
+
+  const handleExportDiagram = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      if (Platform.OS === 'web') {
+        downloadWebDiagramPng(elevations);
+        showToast('✓ Diagram PNG downloaded');
+        return;
+      }
+      if (diagramShotRef.current?.capture) {
+        const uri = await diagramShotRef.current.capture();
+        await Sharing.shareAsync(uri, {
+          UTI: 'public.png',
+          mimeType: 'image/png',
+          dialogTitle: 'Share Exterior Scope Sheet',
+        });
+      }
+    } catch (e: any) {
+      Alert.alert('Export Error', e?.message || 'Failed to export diagram.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const renderQuadrant = (meta: ElevationMeta) => {
+    const items = elevations[meta.id] || [];
+    return (
+      <View key={meta.id} style={s.quadWrap}>
+        <LinearGradient colors={['#242830', '#1A1D24']} style={s.quadCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+          {/* Quadrant Top Bar */}
+          <View style={s.quadHeader}>
+            <View style={[s.elevPill, { backgroundColor: meta.pillBg, borderColor: meta.pillBorder }]}>
+              <Text style={[s.elevPillText, { color: meta.accent }]} numberOfLines={1}>
+                {meta.title}{items.length > 0 ? ` · ${items.length}` : ''}
+              </Text>
+            </View>
+            <View style={s.quadHeaderBtns}>
+              {items.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => handleShareText(`${meta.title} Elevation`, formatElevationText(items))}
+                  style={s.miniIconBtn}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="copy-outline" size={14} color="#8E9BAE" />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => openAdd(meta.id)}
+                style={[s.miniAddBtn, { borderColor: meta.pillBorder, backgroundColor: meta.pillBg }]}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="add" size={16} color={meta.accent} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Items or Empty Tap Target */}
+          {items.length === 0 ? (
+            <TouchableOpacity style={s.quadEmpty} onPress={() => openAdd(meta.id)} activeOpacity={0.7}>
+              <Ionicons name="add-circle-outline" size={20} color="#3A404D" />
+              <Text style={s.quadEmptyText}>Tap to add</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={s.quadList}>
+              {items.map((item) => (
+                <View key={item.id} style={s.damageRow}>
+                  <TouchableOpacity style={{ flex: 1 }} onPress={() => openEdit(meta.id, item)} activeOpacity={0.7}>
+                    <Text style={s.damageText}>{item.text}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => removeScopeItem(meta.id, item.id)}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    style={{ marginLeft: 6 }}
+                  >
+                    <Ionicons name="close-circle" size={16} color="#5E6878" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+        </LinearGradient>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
+      {/* Header */}
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => setPreviewOpen(true)} activeOpacity={0.75}>
+          <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.headerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <Ionicons name="image-outline" size={19} color="#E2C275" />
+          </LinearGradient>
+        </TouchableOpacity>
+
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={s.headerLabel}>EXTERIOR · {totalCount} {totalCount === 1 ? 'ITEM' : 'ITEMS'}</Text>
+          <Text style={s.headerTitle}>Scope Sheet</Text>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => {
+            if (totalCount === 0) {
+              showToast('Scope sheet is already empty');
+              return;
+            }
+            confirmClear(
+              'Clear Scope Sheet',
+              `Remove all ${totalCount} recorded damage ${totalCount === 1 ? 'item' : 'items'} across Front, Right, Back, and Left?`,
+              () => {
+                clearAllScope();
+                showToast('Scope sheet cleared');
+              }
+            );
+          }}
+          activeOpacity={0.75}
+        >
+          <LinearGradient colors={['#2A1A1A', '#1D2027']} style={s.headerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <Ionicons name="trash-outline" size={18} color={totalCount > 0 ? '#F87171' : '#555D6A'} />
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+
+      {statusToast && (
+        <View style={s.toastBar}>
+          <Text style={s.toastText}>{statusToast}</Text>
+        </View>
+      )}
+
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scrollContent}>
+        {/* 2x2 Quadrant Board */}
+        <View style={s.gridRow}>
+          {renderQuadrant(ELEVATIONS[0])}
+          {renderQuadrant(ELEVATIONS[1])}
+        </View>
+        <View style={s.gridRow}>
+          {renderQuadrant(ELEVATIONS[2])}
+          {renderQuadrant(ELEVATIONS[3])}
+        </View>
+
+        {/* Action Buttons */}
+        <View style={s.actionsWrap}>
+          <TouchableOpacity onPress={handleExportDiagram} activeOpacity={0.85} disabled={exporting}>
+            <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.primaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+              <Ionicons name="share-outline" size={19} color="#2A240A" style={{ marginRight: 8 }} />
+              <Text style={s.primaryBtnText}>
+                {exporting ? 'Generating Diagram...' : 'Export 4-Quadrant Diagram'}
+              </Text>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => handleShareText('Exterior Scope Summary', totalCount > 0 ? formatAllElevationsText(elevations) : '')}
+            activeOpacity={0.8}
+          >
+            <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+              <Ionicons name="copy-outline" size={17} color="#E2C275" style={{ marginRight: 8 }} />
+              <Text style={s.secondaryBtnText}>
+                {Platform.OS === 'web' ? 'Copy All Elevations Text' : 'Share / Copy All Text'}
+              </Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+
+      {/* Off-screen high-res ViewShot for white 4-quadrant printable PNG */}
+      {Platform.OS !== 'web' && (
+        <View style={s.offscreenWrap} pointerEvents="none" collapsable={false}>
+          <ViewShot
+            ref={diagramShotRef}
+            options={{ format: 'png', quality: 1, width: 2000, height: 2400 }}
+            style={{ width: 1000, height: 1200, backgroundColor: '#FFFFFF' }}
+          >
+            <PrintableDiagram elevations={elevations} />
+          </ViewShot>
+        </View>
+      )}
+
+      {/* Add / Edit Damage Modal */}
+      <Modal visible={editorOpen} transparent animationType="fade" onRequestClose={closeEditor}>
+        <View style={s.modalBg}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
+            <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+              <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.modalCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <View style={s.modalHeader}>
+                  <View style={[s.elevPill, { backgroundColor: activeMeta.pillBg, borderColor: activeMeta.pillBorder }]}>
+                    <Text style={[s.elevPillText, { color: activeMeta.accent }]}>{activeMeta.title}</Text>
+                  </View>
+                  <Text style={s.modalTitle}>{editingItem ? 'Edit Damage' : 'Add Damage'}</Text>
+                </View>
+
+                <Text style={s.modalHint}>
+                  {editingItem
+                    ? 'Edit text or use quick unit chips below'
+                    : 'Type or use keyboard mic — e.g. "3 downspouts and 50 sqft vinyl siding"'}
+                </Text>
+
+                <TextInput
+                  style={s.damageInput}
+                  multiline
+                  autoFocus
+                  placeholder="e.g. 36 by 72 window screen times 2"
+                  placeholderTextColor="#555D6A"
+                  value={draftText}
+                  onChangeText={setDraftText}
+                />
+
+                {/* Quick-insert unit & multiplier chips */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipsRow} keyboardShouldPersistTaps="always">
+                  {QUICK_CHIPS.map((chip) => (
+                    <TouchableOpacity key={chip} onPress={() => handleChipInsert(chip)} style={s.chipBtn} activeOpacity={0.75}>
+                      <Text style={s.chipText}>{chip}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                {/* Live parser preview */}
+                {parsedPreview && (
+                  <View style={s.previewBox}>
+                    <Text style={s.previewLabel}>FORMATS AS:</Text>
+                    {parsedPreview.map((line, i) => (
+                      <Text key={i} style={s.previewValue}>
+                        {parsedPreview.length > 1 ? `• ${line}` : line}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+
+                <TouchableOpacity onPress={handleSave} activeOpacity={0.85}>
+                  <LinearGradient colors={['#E5C87E', '#C4A836']} style={s.saveBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                    <Text style={s.saveBtnText}>{editingItem ? 'Save Changes' : 'Add to ' + activeMeta.title}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {editingItem && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      removeScopeItem(activeElevation, editingItem.id);
+                      closeEditor();
+                    }}
+                    style={s.deleteBtn}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={s.deleteBtnText}>Delete Item</Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity onPress={closeEditor} style={s.cancelBtn} activeOpacity={0.75}>
+                  <Text style={s.cancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+              </LinearGradient>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
+
+      {/* Printable Diagram Preview Modal */}
+      <Modal visible={previewOpen} transparent animationType="fade" onRequestClose={() => setPreviewOpen(false)}>
+        <View style={s.modalBg}>
+          <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.previewModalCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <Text style={s.previewModalTitle}>Diagram Preview</Text>
+            <View style={s.diagramFrame}>
+              <PrintableDiagram elevations={elevations} compact />
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                setPreviewOpen(false);
+                handleExportDiagram();
+              }}
+              activeOpacity={0.85}
+              style={{ marginTop: 16 }}
+            >
+              <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.saveBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <Text style={s.saveBtnText}>Export / Share PNG</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setPreviewOpen(false)} style={s.cancelBtn} activeOpacity={0.75}>
+              <Text style={s.cancelBtnText}>Close</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const dStyles = StyleSheet.create({
+  sheet: { flex: 1, backgroundColor: '#FFFFFF', width: '100%', height: '100%' },
+  row: { flex: 1, flexDirection: 'row' },
+  quad: { flex: 1, alignItems: 'center', justifyContent: 'flex-start' },
+  vDivider: { backgroundColor: '#1A1A1A', height: '100%' },
+  hDivider: { backgroundColor: '#1A1A1A', width: '100%' },
+  pill: { backgroundColor: '#5A5E66', alignItems: 'center', justifyContent: 'center' },
+  pillText: { color: '#FFFFFF', fontWeight: '800', letterSpacing: 0.3 },
+  itemsCol: { width: '100%', alignItems: 'center', paddingHorizontal: 4 },
+  damageText: { color: '#C82333', fontWeight: '700', textAlign: 'center' },
+});
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#13151A' },
+
+  header: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#3A404D',
+    borderBottomWidth: 1,
+    borderBottomColor: '#0E1013',
+  },
+  headerLabel: { color: '#8E9BAE', fontSize: 11, fontWeight: '700', letterSpacing: 1.4, marginBottom: 2 },
+  headerTitle: { color: '#FFFFFF', fontSize: 23, fontWeight: '800', letterSpacing: -0.4 },
+
+  toastBar: {
+    marginHorizontal: 18,
+    marginBottom: 10,
+    backgroundColor: '#1B3A2A',
+    borderWidth: 1,
+    borderColor: '#2A5A3A',
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  toastText: { color: '#4ADE80', fontSize: 12.5, fontWeight: '700' },
+
+  scrollContent: { paddingHorizontal: 14, paddingBottom: 140 },
+
+  gridRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  quadWrap: { flex: 1 },
+  quadCard: {
+    flex: 1,
+    minHeight: 190,
+    borderRadius: 18,
+    padding: 11,
+    borderWidth: 1,
+    borderColor: '#2A2F3A',
+  },
+  quadHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 6,
+  },
+  elevPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 9,
+    borderWidth: 1,
+    flexShrink: 1,
+  },
+  elevPillText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3 },
+  quadHeaderBtns: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  miniIconBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: '#161920',
+    borderWidth: 1,
+    borderColor: '#2C323E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniAddBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  quadEmpty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
+    gap: 6,
+  },
+  quadEmptyText: { color: '#555D6A', fontSize: 12, fontWeight: '600' },
+
+  quadList: { gap: 6 },
+  damageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15181E',
+    borderWidth: 1,
+    borderColor: '#262B35',
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+  },
+  damageText: { color: '#F1F5F9', fontSize: 12.5, fontWeight: '600', lineHeight: 17 },
+
+  actionsWrap: { marginTop: 8, gap: 10, paddingHorizontal: 4 },
+  primaryBtn: {
+    flexDirection: 'row',
+    paddingVertical: 15,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#FFEEB5',
+    borderBottomWidth: 1,
+    borderBottomColor: '#8C741D',
+  },
+  primaryBtnText: { color: '#2A240A', fontSize: 15.5, fontWeight: '800' },
+  secondaryBtn: {
+    flexDirection: 'row',
+    paddingVertical: 14,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#3A404D',
+    borderBottomWidth: 1,
+    borderBottomColor: '#0E1013',
+  },
+  secondaryBtnText: { color: '#E2E8F0', fontSize: 14.5, fontWeight: '700' },
+
+  offscreenWrap: {
+    position: 'absolute',
+    left: -5000,
+    top: 0,
+    width: 1000,
+    height: 1200,
+    overflow: 'hidden',
+  },
+
+  // Modals
+  modalBg: {
+    flex: 1,
+    backgroundColor: 'rgba(10,11,14,0.85)',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 24,
+  },
+  modalCard: {
+    borderRadius: 26,
+    padding: 22,
+    borderTopWidth: 1,
+    borderTopColor: '#454C59',
+    borderBottomWidth: 1,
+    borderBottomColor: '#0E1013',
+  },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
+  modalTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
+  modalHint: { color: '#8E9BAE', fontSize: 12, fontWeight: '500', marginBottom: 14, lineHeight: 17 },
+
+  damageInput: {
+    backgroundColor: '#15181E',
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+    padding: 15,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#2E3440',
+    minHeight: 88,
+    textAlignVertical: 'top',
+    marginBottom: 12,
+  },
+
+  chipsRow: { gap: 8, paddingBottom: 14 },
+  chipBtn: {
+    backgroundColor: '#1E222B',
+    borderWidth: 1,
+    borderColor: '#3A404D',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  chipText: { color: '#E2C275', fontSize: 12.5, fontWeight: '800', letterSpacing: 0.4 },
+
+  previewBox: {
+    backgroundColor: '#1B1F27',
+    borderLeftWidth: 3,
+    borderLeftColor: '#E2C275',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 16,
+  },
+  previewLabel: { color: '#8E9BAE', fontSize: 10, fontWeight: '800', letterSpacing: 1.2, marginBottom: 4 },
+  previewValue: { color: '#E2C275', fontSize: 13.5, fontWeight: '700', lineHeight: 19 },
+
+  saveBtn: {
+    paddingVertical: 14,
+    borderRadius: 22,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#FFEEB5',
+    borderBottomWidth: 1,
+    borderBottomColor: '#8C741D',
+  },
+  saveBtnText: { color: '#2A240A', fontSize: 15.5, fontWeight: '800' },
+  deleteBtn: {
+    paddingVertical: 12,
+    borderRadius: 20,
+    alignItems: 'center',
+    backgroundColor: '#2D1518',
+    borderWidth: 1,
+    borderColor: '#572228',
+    marginTop: 8,
+  },
+  deleteBtnText: { color: '#F87171', fontSize: 14.5, fontWeight: '700' },
+  cancelBtn: {
+    paddingVertical: 12,
+    borderRadius: 20,
+    alignItems: 'center',
+    backgroundColor: '#2A2E35',
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#3A404D',
+    borderBottomWidth: 1,
+    borderBottomColor: '#0E1013',
+  },
+  cancelBtnText: { color: '#8E9BAE', fontSize: 14.5, fontWeight: '700' },
+
+  previewModalCard: {
+    borderRadius: 26,
+    padding: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#454C59',
+    borderBottomWidth: 1,
+    borderBottomColor: '#0E1013',
+  },
+  previewModalTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 14 },
+  diagramFrame: {
+    width: '100%',
+    aspectRatio: 5 / 6,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#3A404D',
+  },
+});

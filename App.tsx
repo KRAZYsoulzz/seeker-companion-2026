@@ -11,6 +11,7 @@ import { useFonts } from 'expo-font';
 import TicketScreen from './src/screens/TicketScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import BillablesScreen from './src/screens/BillablesScreen';
+import ScopeScreen from './src/screens/ScopeScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -38,6 +39,7 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
           if (route.name === 'Ticket') { iconName = 'document-text'; label = 'Ticket'; }
           else if (route.name === 'History') { iconName = 'pie-chart'; label = 'P&L'; }
           else if (route.name === 'Billables') { iconName = 'book'; label = 'Rules'; }
+          else if (route.name === 'Scope') { iconName = 'grid'; label = 'Scope'; }
 
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -98,6 +100,7 @@ export default function App() {
           <Tab.Screen name="Ticket" component={TicketScreen} />
           <Tab.Screen name="History" component={HistoryScreen} />
           <Tab.Screen name="Billables" component={BillablesScreen} />
+          <Tab.Screen name="Scope" component={ScopeScreen} />
         </Tab.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
@@ -137,8 +140,8 @@ const styles = StyleSheet.create({
   activeTab: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     borderRadius: 24,
     borderTopWidth: 1,
     borderTopColor: '#0E1013',

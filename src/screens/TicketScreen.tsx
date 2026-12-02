@@ -719,7 +719,7 @@ export default function TicketScreen() {
             activeOpacity={0.8}
             onPress={handleVersionTap}
           >
-            <Text style={s.otaFooterText}>Seeker Companion · v1.0.0</Text>
+            <Text style={s.otaFooterText}>Seeker Companion · v1.1.0</Text>
           </TouchableOpacity>
         )}
       </View>

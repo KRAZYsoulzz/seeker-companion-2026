@@ -24,6 +24,20 @@ export interface ExpenseItem {
   amount: number;
 }
 
+export type ElevationId = 'front' | 'right' | 'back' | 'left';
+
+export interface ScopeDamageItem {
+  id: string;
+  text: string;
+  timestamp: number;
+}
+
+export type ScopeElevations = Record<ElevationId, ScopeDamageItem[]>;
+
+export function emptyScopeElevations(): ScopeElevations {
+  return { front: [], right: [], back: [], left: [] };
+}
+
 export interface DayData {
   ticketItems: TicketItem[];
   expenses: ExpenseItem[];
@@ -137,6 +151,13 @@ interface AppState {
   customAddons: { name: string; price: number }[];
   addCustomAddon: (name: string, price: number) => void;
   removeCustomAddon: (name: string) => void;
+
+  scopeElevations: ScopeElevations;
+  addScopeItems: (elevation: ElevationId, texts: string[]) => void;
+  updateScopeItem: (elevation: ElevationId, id: string, newText: string) => void;
+  removeScopeItem: (elevation: ElevationId, id: string) => void;
+  clearScopeElevation: (elevation: ElevationId) => void;
+  clearAllScope: () => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -242,6 +263,58 @@ export const useAppStore = create<AppState>()(
       removeCustomAddon: (name: string) => set((state) => ({
         customAddons: state.customAddons.filter(a => a.name !== name)
       })),
+
+      // Exterior Scope Sheet (Front / Right / Back / Left)
+      scopeElevations: emptyScopeElevations(),
+      addScopeItems: (elevation, texts) => set((state) => {
+        const valid = texts.map(t => t.trim()).filter(Boolean);
+        if (valid.length === 0) return state;
+        const current = state.scopeElevations || emptyScopeElevations();
+        const now = Date.now();
+        const additions: ScopeDamageItem[] = valid.map((text, idx) => ({
+          id: `${now}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+          text,
+          timestamp: now,
+        }));
+        return {
+          scopeElevations: {
+            ...current,
+            [elevation]: [...(current[elevation] || []), ...additions],
+          },
+        };
+      }),
+      updateScopeItem: (elevation, id, newText) => set((state) => {
+        const trimmed = newText.trim();
+        if (!trimmed) return state;
+        const current = state.scopeElevations || emptyScopeElevations();
+        return {
+          scopeElevations: {
+            ...current,
+            [elevation]: (current[elevation] || []).map((item) =>
+              item.id === id ? { ...item, text: trimmed } : item
+            ),
+          },
+        };
+      }),
+      removeScopeItem: (elevation, id) => set((state) => {
+        const current = state.scopeElevations || emptyScopeElevations();
+        return {
+          scopeElevations: {
+            ...current,
+            [elevation]: (current[elevation] || []).filter((item) => item.id !== id),
+          },
+        };
+      }),
+      clearScopeElevation: (elevation) => set((state) => {
+        const current = state.scopeElevations || emptyScopeElevations();
+        return {
+          scopeElevations: {
+            ...current,
+            [elevation]: [],
+          },
+        };
+      }),
+      clearAllScope: () => set({ scopeElevations: emptyScopeElevations() }),
     }),
     {
       name: 'seeker-companion-store',
@@ -251,6 +324,7 @@ export const useAppStore = create<AppState>()(
         favorites: state.favorites,
         customServices: state.customServices,
         customAddons: state.customAddons,
+        scopeElevations: state.scopeElevations,
       }),
     }
   )
