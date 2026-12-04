@@ -17,7 +17,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.soulzz.seekercompanion2026",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "Seeker Companion saves exported 4-quadrant scope diagrams to your photo library."
       }
     },
     "android": {

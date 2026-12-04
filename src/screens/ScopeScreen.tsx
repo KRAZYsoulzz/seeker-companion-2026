@@ -6,6 +6,9 @@ import {
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,6 +39,68 @@ const ELEVATIONS: ElevationMeta[] = [
 ];
 
 const QUICK_CHIPS = ['SQFT', 'LF', 'FT', 'SQ', 'x2', 'x3', 'x4'];
+const SAF_DIR_STORAGE_KEY = 'seeker-scope-save-dir-uri';
+
+async function savePngToDevicePhotos(uri: string): Promise<'saved' | 'cancelled'> {
+  // 1. Prefer native ExpoMediaLibrary when compiled into the binary (iOS & future Android builds)
+  const mediaLib = requireOptionalNativeModule<any>('ExpoMediaLibrary');
+  if (mediaLib?.requestPermissionsAsync && mediaLib?.saveToLibraryAsync) {
+    const perm =
+      Platform.OS === 'android'
+        ? await mediaLib.requestPermissionsAsync(true, ['photo'])
+        : await mediaLib.requestPermissionsAsync(true);
+    if (!perm?.granted) {
+      throw new Error('Photo library permission is required to save diagrams.');
+    }
+    await mediaLib.saveToLibraryAsync(uri);
+    return 'saved';
+  }
+
+  // 2. Android OTA fallback (works on existing APKs without native MediaLibrary):
+  //    Uses StorageAccessFramework so user picks Pictures once, then 1-tap saves forever.
+  if (Platform.OS === 'android' && FileSystem.StorageAccessFramework) {
+    const saf = FileSystem.StorageAccessFramework;
+    const base64 = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const fileName = `Seeker_Scope_${stamp}.png`;
+
+    const writeToDir = async (dirUri: string) => {
+      const destUri = await saf.createFileAsync(dirUri, fileName, 'image/png');
+      await FileSystem.writeAsStringAsync(destUri, base64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+    };
+
+    const savedDir = await AsyncStorage.getItem(SAF_DIR_STORAGE_KEY);
+    if (savedDir) {
+      try {
+        await writeToDir(savedDir);
+        return 'saved';
+      } catch {
+        // Saved folder permission revoked/stale; re-prompt below
+        await AsyncStorage.removeItem(SAF_DIR_STORAGE_KEY);
+      }
+    }
+
+    const perm = await saf.requestDirectoryPermissionsAsync();
+    if (!perm.granted || !perm.directoryUri) {
+      return 'cancelled';
+    }
+    await AsyncStorage.setItem(SAF_DIR_STORAGE_KEY, perm.directoryUri);
+    await writeToDir(perm.directoryUri);
+    return 'saved';
+  }
+
+  // 3. Fallback if neither native API is available
+  await Sharing.shareAsync(uri, {
+    UTI: 'public.png',
+    mimeType: 'image/png',
+    dialogTitle: 'Save Exterior Scope Sheet',
+  });
+  return 'saved';
+}
 
 function confirmClear(title: string, message: string, onConfirm: () => void) {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -284,6 +349,7 @@ export default function ScopeScreen() {
   const [editingItem, setEditingItem] = useState<ScopeDamageItem | null>(null);
   const [draftText, setDraftText] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [savingDiagram, setSavingDiagram] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
 
@@ -513,6 +579,29 @@ export default function ScopeScreen() {
     }
   };
 
+  const handleSaveDiagram = async () => {
+    if (savingDiagram) return;
+    setSavingDiagram(true);
+    try {
+      if (Platform.OS === 'web') {
+        downloadWebDiagramPng(elevations);
+        showToast('✓ Diagram PNG saved');
+        return;
+      }
+      if (diagramShotRef.current?.capture) {
+        const uri = await diagramShotRef.current.capture();
+        const result = await savePngToDevicePhotos(uri);
+        if (result === 'saved') {
+          showToast('✓ Diagram saved to Photos!');
+        }
+      }
+    } catch (e: any) {
+      Alert.alert('Save Error', e?.message || 'Failed to save diagram.');
+    } finally {
+      setSavingDiagram(false);
+    }
+  };
+
   const handleExportDiagram = async () => {
     if (exporting) return;
     setExporting(true);
@@ -531,7 +620,7 @@ export default function ScopeScreen() {
         });
       }
     } catch (e: any) {
-      Alert.alert('Export Error', e?.message || 'Failed to export diagram.');
+      Alert.alert('Share Error', e?.message || 'Failed to share diagram.');
     } finally {
       setExporting(false);
     }
@@ -732,14 +821,25 @@ export default function ScopeScreen() {
 
         {/* Action Buttons */}
         <View style={s.actionsWrap}>
-          <TouchableOpacity onPress={handleExportDiagram} activeOpacity={0.85} disabled={exporting}>
-            <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.primaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
-              <Ionicons name="share-outline" size={19} color="#2A240A" style={{ marginRight: 8 }} />
-              <Text style={s.primaryBtnText}>
-                {exporting ? 'Generating Diagram...' : 'Export 4-Quadrant Diagram'}
-              </Text>
-            </LinearGradient>
-          </TouchableOpacity>
+          <View style={s.actionRow}>
+            <TouchableOpacity onPress={handleSaveDiagram} activeOpacity={0.85} disabled={savingDiagram} style={{ flex: 1.25 }}>
+              <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.primaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <Ionicons name="download-outline" size={19} color="#2A240A" style={{ marginRight: 7 }} />
+                <Text style={s.primaryBtnText}>
+                  {savingDiagram ? 'Saving...' : 'Save Diagram'}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={handleExportDiagram} activeOpacity={0.8} disabled={exporting} style={{ flex: 0.85 }}>
+              <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <Ionicons name="share-outline" size={18} color="#E2C275" style={{ marginRight: 6 }} />
+                <Text style={s.secondaryBtnText}>
+                  {exporting ? '...' : 'Share'}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             onPress={() => handleShareText('Exterior Scope Summary', totalCount > 0 ? formatAllElevationsText(elevations) : '')}
@@ -854,18 +954,32 @@ export default function ScopeScreen() {
             <View style={s.diagramFrame}>
               <PrintableDiagram elevations={elevations} compact />
             </View>
-            <TouchableOpacity
-              onPress={() => {
-                setPreviewOpen(false);
-                handleExportDiagram();
-              }}
-              activeOpacity={0.85}
-              style={{ marginTop: 16 }}
-            >
-              <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.saveBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
-                <Text style={s.saveBtnText}>Export / Share PNG</Text>
-              </LinearGradient>
-            </TouchableOpacity>
+            <View style={[s.actionRow, { marginTop: 16 }]}>
+              <TouchableOpacity
+                onPress={() => {
+                  setPreviewOpen(false);
+                  handleSaveDiagram();
+                }}
+                activeOpacity={0.85}
+                style={{ flex: 1.25 }}
+              >
+                <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.saveBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                  <Text style={s.saveBtnText}>Save Diagram</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setPreviewOpen(false);
+                  handleExportDiagram();
+                }}
+                activeOpacity={0.8}
+                style={{ flex: 0.85 }}
+              >
+                <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                  <Text style={s.secondaryBtnText}>Share</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
             <TouchableOpacity onPress={() => setPreviewOpen(false)} style={s.cancelBtn} activeOpacity={0.75}>
               <Text style={s.cancelBtnText}>Close</Text>
             </TouchableOpacity>
@@ -1043,6 +1157,7 @@ const s = StyleSheet.create({
   damageText: { color: '#F1F5F9', fontSize: 12.5, fontWeight: '600', lineHeight: 17 },
 
   actionsWrap: { marginTop: 8, gap: 10, paddingHorizontal: 4 },
+  actionRow: { flexDirection: 'row', gap: 10 },
   primaryBtn: {
     flexDirection: 'row',
     paddingVertical: 15,
