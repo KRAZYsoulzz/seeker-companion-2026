@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TextInput, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassPanel, GlassTouchable } from '../ui/glass';
 import { computeTarp, TarpAction } from '../logic/tarps';
 import { useAppStore } from '../logic/store';
 
@@ -93,7 +94,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
         {ACTIONS.map(act => {
           const active = action === act;
           return (
-            <TouchableOpacity key={act} onPress={() => handleActionChange(act)} activeOpacity={0.7} style={{ marginBottom: 8 }}>
+            <GlassTouchable key={act} onPress={() => handleActionChange(act)} activeOpacity={0.7} style={{ marginBottom: 8 }}>
               <LinearGradient
                 colors={active ? ['#2A2E35', '#1D2027'] : ['#17191E', '#22262D']}
                 style={[s.listOption, active && s.listOptionActive, { paddingVertical: 14 }]}
@@ -106,7 +107,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
                   <Text style={[s.listLabel, { marginBottom: 0 }, active && s.listLabelActive]}>{act}</Text>
                 </View>
               </LinearGradient>
-            </TouchableOpacity>
+            </GlassTouchable>
           );
         })}
       </View>
@@ -117,7 +118,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
         {activeCarriers.map(opt => {
           const active = carrierId === opt.id;
           return (
-            <TouchableOpacity key={opt.id} onPress={() => setCarrierId(opt.id)} activeOpacity={0.7} style={{ marginBottom: 8 }}>
+            <GlassTouchable key={opt.id} onPress={() => setCarrierId(opt.id)} activeOpacity={0.7} style={{ marginBottom: 8 }}>
               <LinearGradient
                 colors={active ? ['#2A2E35', '#1D2027'] : ['#17191E', '#22262D']}
                 style={[s.listOption, active && s.listOptionActive]}
@@ -133,7 +134,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
                   </View>
                 </View>
               </LinearGradient>
-            </TouchableOpacity>
+            </GlassTouchable>
           );
         })}
       </View>
@@ -142,7 +143,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
       <Text style={s.label}>SQ FT (OR ENTER L×W)</Text>
       <View style={s.inputWrap}>
         <LinearGradient colors={['#17191E', '#22262D']} style={s.textInputWrapper} start={{x:0,y:0}} end={{x:0,y:1}}>
-          <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#555D6A" keyboardType="number-pad" value={sqftStr} onChangeText={setSqftStr} />
+          <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#7C8696" keyboardType="number-pad" value={sqftStr} onChangeText={setSqftStr} />
         </LinearGradient>
       </View>
 
@@ -152,7 +153,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
           <Text style={s.label}>LENGTH (FT)</Text>
           <View style={s.inputWrap}>
             <LinearGradient colors={['#17191E', '#22262D']} style={s.textInputWrapper} start={{x:0,y:0}} end={{x:0,y:1}}>
-              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#555D6A" keyboardType="number-pad" value={lengthStr} onChangeText={setLengthStr} />
+              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#7C8696" keyboardType="number-pad" value={lengthStr} onChangeText={setLengthStr} />
             </LinearGradient>
           </View>
         </View>
@@ -161,7 +162,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
           <Text style={s.label}>WIDTH (FT)</Text>
           <View style={s.inputWrap}>
             <LinearGradient colors={['#17191E', '#22262D']} style={s.textInputWrapper} start={{x:0,y:0}} end={{x:0,y:1}}>
-              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#555D6A" keyboardType="number-pad" value={widthStr} onChangeText={setWidthStr} />
+              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#7C8696" keyboardType="number-pad" value={widthStr} onChangeText={setWidthStr} />
             </LinearGradient>
           </View>
         </View>
@@ -173,7 +174,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
           <Text style={[s.label, { color: '#E5C87E' }]}>NO SET INVOICE PRICE (ENTER PAYROLL $)</Text>
           <View style={s.inputWrap}>
             <LinearGradient colors={['#2A2E35', '#1D2027']} style={[s.textInputWrapper, { borderColor: '#E5C87E', borderWidth: 1 }]} start={{x:0,y:0}} end={{x:0,y:1}}>
-              <TextInput style={s.numberInput} placeholder="0.00" placeholderTextColor="#555D6A" keyboardType="decimal-pad" value={customPayStr} onChangeText={setCustomPayStr} />
+              <TextInput style={s.numberInput} placeholder="0.00" placeholderTextColor="#7C8696" keyboardType="decimal-pad" value={customPayStr} onChangeText={setCustomPayStr} />
             </LinearGradient>
           </View>
         </View>
@@ -204,7 +205,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
       </View>
 
       {/* Add Button */}
-      <TouchableOpacity
+      <GlassTouchable
         style={[s.addBtnWrap, (sqftNum <= 0 || (needsCustom && customPay <= 0)) && s.addBtnDisabled]}
         disabled={sqftNum <= 0 || (needsCustom && customPay <= 0)}
         onPress={handleAdd}
@@ -217,7 +218,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
         >
           <Text style={[s.addBtnText, (sqftNum <= 0 || (needsCustom && customPay <= 0)) && s.addBtnTextDisabled]}>Add Tarp</Text>
         </LinearGradient>
-      </TouchableOpacity>
+      </GlassTouchable>
     </ScrollView>
   );
 }

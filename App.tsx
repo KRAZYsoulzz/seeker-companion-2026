@@ -1,12 +1,12 @@
-import React from 'react';
-import { StyleSheet, View, TouchableOpacity, Text, Platform, ActivityIndicator } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View, Text, Platform, ActivityIndicator, Animated } from 'react-native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
+import { GlassPanel, GlassTouchable, useGlassPrefs } from './src/ui/glass';
 
 import TicketScreen from './src/screens/TicketScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
@@ -18,6 +18,27 @@ const Tab = createBottomTabNavigator();
 function CustomTabBar({ state, descriptors, navigation }: any) {
   const focusedRoute = state.routes[state.index];
   const { options } = descriptors[focusedRoute.key];
+  const { reduceMotion } = useGlassPrefs();
+  const rects = useRef<Record<number, { x: number; w: number }>>({});
+  const lensX = useRef(new Animated.Value(0)).current;
+  const lensW = useRef(new Animated.Value(0)).current;
+  const [ready, setReady] = useState(false);
+
+  const moveLens = (index: number, instant = false) => {
+    const r = rects.current[index];
+    if (!r) return;
+    if (instant || reduceMotion) {
+      lensX.setValue(r.x); lensW.setValue(r.w);
+    } else {
+      // springy travelling lens (width eases in step so the lens stretches between tabs)
+      Animated.parallel([
+        Animated.spring(lensX, { toValue: r.x, useNativeDriver: false, speed: 14, bounciness: 8 }),
+        Animated.spring(lensW, { toValue: r.w, useNativeDriver: false, speed: 14, bounciness: 6 }),
+      ]).start();
+    }
+  };
+
+  useEffect(() => { if (ready) moveLens(state.index); }, [state.index, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (options.tabBarStyle?.display === 'none') {
     return null;
@@ -25,15 +46,15 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
 
   return (
     <View style={styles.tabContainer}>
-      <LinearGradient 
-        colors={['#2B2F38', '#1D2027']} 
-        style={styles.tabBar}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-      >
+      <GlassPanel variant="bar" style={styles.tabBar}>
+        {ready && (
+          <Animated.View pointerEvents="none" style={[styles.lens, { left: lensX, width: lensW }]}>
+            <GlassPanel variant="lens" style={StyleSheet.absoluteFill as any} />
+          </Animated.View>
+        )}
         {state.routes.map((route: any, index: number) => {
           const isFocused = state.index === index;
-          
+
           let iconName: any = 'home';
           let label = '';
           if (route.name === 'Ticket') { iconName = 'document-text'; label = 'Ticket'; }
@@ -47,30 +68,37 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
           };
 
           return (
-            <TouchableOpacity 
-              key={route.key} 
-              onPress={onPress} 
-              activeOpacity={0.8}
+            <GlassTouchable
+              key={route.key}
+              onPress={onPress}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: isFocused }}
+              pressScale={0.94}
               style={styles.tabItem}
+              onLayout={(e) => {
+                const { x, width } = e.nativeEvent.layout;
+                rects.current[index] = { x: x + 3, w: width - 6 };
+                if (Object.keys(rects.current).length === state.routes.length && !ready) {
+                  setReady(true);
+                  lensX.setValue(rects.current[state.index]!.x); lensW.setValue(rects.current[state.index]!.w);
+                }
+              }}
             >
               {isFocused ? (
-                 <LinearGradient
-                   colors={['#17191E', '#22262D']}
-                   style={styles.activeTab}
-                   start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-                 >
-                   <Ionicons name={iconName} size={16} color="#E2C275" />
-                   <Text style={styles.activeText}>{label}</Text>
-                 </LinearGradient>
+                <View style={styles.activeTab}>
+                  <Ionicons name={iconName} size={17} color="#F0D58B" />
+                  <Text style={styles.activeText}>{label}</Text>
+                </View>
               ) : (
                 <View style={styles.inactiveTab}>
-                  <Ionicons name={iconName} size={22} color="#555D6A" />
+                  <Ionicons name={iconName} size={22} color="#A9B3C2" />
                 </View>
               )}
-            </TouchableOpacity>
+            </GlassTouchable>
           );
         })}
-      </LinearGradient>
+      </GlassPanel>
     </View>
   );
 }
@@ -92,7 +120,7 @@ export default function App() {
   return (
     <SafeAreaProvider style={{ backgroundColor: '#13151A' }}>
       <StatusBar style="light" backgroundColor="#13151A" />
-      <NavigationContainer>
+      <NavigationContainer theme={{ ...DefaultTheme, dark: true, colors: { ...DefaultTheme.colors, background: '#13151A', card: '#13151A' } }}>
         <Tab.Navigator
           tabBar={(props) => <CustomTabBar {...props} />}
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: '#13151A' } }}
@@ -119,21 +147,14 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     borderRadius: 35,
-    borderTopWidth: 1,
-    borderTopColor: '#3A404D',
-    borderBottomWidth: 1,
-    borderBottomColor: '#0E1013',
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'space-between',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 15,
   },
+  lens: { position: 'absolute', top: 7, bottom: 7, borderRadius: 28 },
   tabItem: {
     flex: 1,
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -142,14 +163,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: '#0E1013',
-    borderBottomWidth: 1,
-    borderBottomColor: '#303540',
   },
   activeText: {
-    color: '#E2C275',
+    color: '#F0D58B',
     marginLeft: 6,
     fontSize: 12,
     fontWeight: '800',

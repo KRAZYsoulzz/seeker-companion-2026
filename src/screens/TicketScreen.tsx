@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, TextInput,
+  View, Text, ScrollView, TextInput,
   StyleSheet, Modal, Platform, KeyboardAvoidingView, Alert, AppState, Keyboard, Linking
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
@@ -9,6 +9,7 @@ import * as Updates from 'expo-updates';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassBackdrop, GlassPanel, GlassTouchable, GlassSolid } from '../ui/glass';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useAppStore, todayStr } from '../logic/store';
 import { services, addons } from '../data/services';
@@ -98,7 +99,7 @@ function ServiceCard({ item }: { item: any }) {
 
   return (
     <View style={s.cardOuter}>
-      <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.cardInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+      <GlassPanel variant="card" colors={['#2A2E35', '#1D2027']} style={s.cardInner}>
         <View style={s.cardTopRow}>
           <Text style={s.cardName} numberOfLines={2}>{item.name}</Text>
           <View style={s.cardPriceBadge}>
@@ -116,37 +117,37 @@ function ServiceCard({ item }: { item: any }) {
           <Text style={s.perUnitText}>${item.price.toFixed(2)} ea</Text>
           <View style={{ flex: 1 }} />
           {timeBilled && (
-            <TouchableOpacity onPress={() => { setDraftHours(String(item._engTime?.h ?? 1)); setDraftMinutes(String(item._engTime?.m ?? 0)); setTimeOpen(true); }} style={s.actionBtn}>
-              <LinearGradient colors={['#1B2A3A','#17191E']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassTouchable onPress={() => { setDraftHours(String(item._engTime?.h ?? 1)); setDraftMinutes(String(item._engTime?.m ?? 0)); setTimeOpen(true); }} style={s.actionBtn}>
+              <GlassPanel variant="button" colors={['#1B2A3A','#17191E']} style={s.actionBtnInner}>
                 <Ionicons name="time-outline" size={16} color="#60A5FA" />
-              </LinearGradient>
-            </TouchableOpacity>
+              </GlassPanel>
+            </GlassTouchable>
           )}
-          <TouchableOpacity onPress={() => { setAddingCustom(false); setAddonModalView('list'); }} style={[s.actionBtn, timeBilled && { marginLeft: 8 }]}>
-            <LinearGradient colors={['#1B3A2A','#17191E']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+          <GlassTouchable onPress={() => { setAddingCustom(false); setAddonModalView('list'); }} style={[s.actionBtn, timeBilled && { marginLeft: 8 }]}>
+            <GlassPanel variant="button" colors={['#1B3A2A','#17191E']} style={s.actionBtnInner}>
               <Ionicons name="add" size={18} color="#4ADE80" />
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => { setDraftNote(item.notes || ''); setNotesOpen(true); }} style={[s.actionBtn, { marginLeft: 8 }]}>
-            <LinearGradient colors={['#17191E','#22262D']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+            </GlassPanel>
+          </GlassTouchable>
+          <GlassTouchable onPress={() => { setDraftNote(item.notes || ''); setNotesOpen(true); }} style={[s.actionBtn, { marginLeft: 8 }]}>
+            <GlassPanel variant="button" colors={['#17191E','#22262D']} style={s.actionBtnInner}>
               <Ionicons name="create-outline" size={16} color="#8E9BAE" />
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity
+            </GlassPanel>
+          </GlassTouchable>
+          <GlassTouchable
             onPress={() => confirmAction('Delete Service', `Remove "${item.name}" from this ticket?`, () => removeService(item.id))}
             style={[s.actionBtn, { marginLeft: 8 }]}
           >
-            <LinearGradient colors={['#2A1515','#17191E']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassPanel variant="button" colors={['#2A1515','#17191E']} style={s.actionBtnInner}>
               <Ionicons name="trash-outline" size={16} color="#F87171" />
-            </LinearGradient>
-          </TouchableOpacity>
+            </GlassPanel>
+          </GlassTouchable>
         </View>
 
         {/* Active add-ons (tap × to remove any add-on including tarp/custom) */}
         {(item.addons || []).length > 0 && (
           <View style={s.addonTags}>
             {item.addons.map((a: any, idx: number) => (
-              <TouchableOpacity
+              <GlassTouchable
                 key={`${a.name}-${idx}`}
                 style={s.addonTag}
                 activeOpacity={0.7}
@@ -156,35 +157,35 @@ function ServiceCard({ item }: { item: any }) {
                   {a.name} {a.qty > 1 ? `(x${a.qty}) ` : ''}+${(a.price * (a.qty || 1)).toFixed(2)}
                 </Text>
                 <Ionicons name="close-circle" size={14} color="#4ADE80" style={{ marginLeft: 5, opacity: 0.75 }} />
-              </TouchableOpacity>
+              </GlassTouchable>
             ))}
           </View>
         )}
         {item.notes ? <Text style={s.notePreview}>📝 {item.notes}</Text> : null}
-      </LinearGradient>
+      </GlassPanel>
 
       {/* Time Editor Modal */}
       <Modal visible={timeOpen} transparent animationType="fade" onRequestClose={() => setTimeOpen(false)}>
         <View style={s.miniModalBg}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
             <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-              <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
+              <GlassPanel variant="sheet" colors={['#2A2D35','#181A1F']} style={s.miniModal}>
                 <Text style={s.miniModalTitle}>{item.name} — Time</Text>
                 <Text style={s.inputLabel}>HOURS</Text>
-                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftHours} onChangeText={setDraftHours} placeholder="1" placeholderTextColor="#555D6A" />
+                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftHours} onChangeText={setDraftHours} placeholder="1" placeholderTextColor="#7C8696" />
                 <Text style={s.inputLabel}>MINUTES</Text>
-                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftMinutes} onChangeText={setDraftMinutes} placeholder="0" placeholderTextColor="#555D6A" />
+                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftMinutes} onChangeText={setDraftMinutes} placeholder="0" placeholderTextColor="#7C8696" />
                 <Text style={s.timePreview}>Calculated: ${previewPrice.toFixed(2)}</Text>
                 <Text style={s.timePreviewSub}>First 60 min = $100, then $25 per 15 min</Text>
-                <TouchableOpacity onPress={() => { Keyboard.dismiss(); saveTime(); }}>
-                  <LinearGradient colors={['#60A5FA','#3B82F6']} style={s.miniModalBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+                <GlassTouchable onPress={() => { Keyboard.dismiss(); saveTime(); }}>
+                  <GlassPanel variant="accent" colors={['#60A5FA','#3B82F6']} style={s.miniModalBtn}>
                     <Text style={s.miniModalBtnText}>Save</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { Keyboard.dismiss(); setTimeOpen(false); }} style={s.cancelBtn}>
+                  </GlassPanel>
+                </GlassTouchable>
+                <GlassTouchable onPress={() => { Keyboard.dismiss(); setTimeOpen(false); }} style={s.cancelBtn}>
                   <Text style={s.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
-              </LinearGradient>
+                </GlassTouchable>
+              </GlassPanel>
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
@@ -195,18 +196,18 @@ function ServiceCard({ item }: { item: any }) {
         <View style={s.miniModalBg}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
             <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-              <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
+              <GlassPanel variant="sheet" colors={['#2A2D35','#181A1F']} style={s.miniModal}>
                 <Text style={s.miniModalTitle}>Notes</Text>
-                <TextInput style={s.noteInput} multiline placeholder="Add notes..." placeholderTextColor="#555D6A" value={draftNote} onChangeText={setDraftNote} />
-                <TouchableOpacity onPress={() => { Keyboard.dismiss(); updateServiceNotes(item.id, draftNote); setNotesOpen(false); }}>
-                  <LinearGradient colors={['#E5C87E','#C4A836']} style={s.miniModalBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+                <TextInput style={s.noteInput} multiline placeholder="Add notes..." placeholderTextColor="#7C8696" value={draftNote} onChangeText={setDraftNote} />
+                <GlassTouchable onPress={() => { Keyboard.dismiss(); updateServiceNotes(item.id, draftNote); setNotesOpen(false); }}>
+                  <GlassPanel variant="accent" colors={['#E5C87E','#C4A836']} style={s.miniModalBtn}>
                     <Text style={s.miniModalBtnText}>Save</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { Keyboard.dismiss(); setNotesOpen(false); }} style={s.cancelBtn}>
+                  </GlassPanel>
+                </GlassTouchable>
+                <GlassTouchable onPress={() => { Keyboard.dismiss(); setNotesOpen(false); }} style={s.cancelBtn}>
                   <Text style={s.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
-              </LinearGradient>
+                </GlassTouchable>
+              </GlassPanel>
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
@@ -217,7 +218,7 @@ function ServiceCard({ item }: { item: any }) {
         {addonModalView === 'list' && (
           <View style={s.miniModalBg}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '85%' }}>
-              <LinearGradient colors={['#2A2D35','#181A1F']} style={[s.miniModal, { maxHeight: '100%' }]} start={{x:0,y:0}} end={{x:0,y:1}}>
+              <GlassPanel variant="sheet" colors={['#2A2D35','#181A1F']} style={[s.miniModal, { maxHeight: '100%' }]}>
                 <Text style={[s.miniModalTitle, { marginTop: 8 }]}>Add-ons</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                   {[...addons, ...customAddons].sort((a,b) => a.name.localeCompare(b.name)).map((addon, idx) => {
@@ -226,19 +227,19 @@ function ServiceCard({ item }: { item: any }) {
                     return (
                       <View key={`${addon.name}-${idx}`} style={s.addonRow}>
                         <LinearGradient colors={isSelected ? ['#1B3A2A','#17191E'] : ['#252930','#1D2027']} style={s.addonRowInner} start={{x:0,y:0}} end={{x:0,y:1}}>
-                          <TouchableOpacity style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} onPress={() => toggleAddon(addon)} activeOpacity={0.7}>
+                          <GlassTouchable style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} onPress={() => toggleAddon(addon)} activeOpacity={0.7}>
                             <Text style={[s.addonName, isSelected && { color: '#4ADE80' }]}>{addon.name}</Text>
                             <Text style={s.addonPrice}>+${addon.price.toFixed(2)}</Text>
                             <Ionicons name={isSelected ? 'checkmark-circle' : 'add-circle-outline'} size={22} color={isSelected ? '#4ADE80' : '#555D6A'} style={{ marginLeft: 10 }} />
-                          </TouchableOpacity>
+                          </GlassTouchable>
                           {isCustom && (
-                            <TouchableOpacity
+                            <GlassTouchable
                               onPress={() => confirmAction('Delete Custom Add-on', `Remove "${addon.name}" from your saved add-ons list?`, () => removeCustomAddon(addon.name))}
                               style={{ marginLeft: 10, padding: 4 }}
                               activeOpacity={0.7}
                             >
                               <Ionicons name="trash-outline" size={18} color="#F87171" />
-                            </TouchableOpacity>
+                            </GlassTouchable>
                           )}
                         </LinearGradient>
                       </View>
@@ -247,41 +248,41 @@ function ServiceCard({ item }: { item: any }) {
 
                   {!addingCustom ? (
                     <>
-                      <TouchableOpacity onPress={() => setAddonModalView('tarp')} style={[s.addonRow, { marginTop: 12, borderStyle: 'dashed', borderWidth: 1, borderColor: '#3A404D' }]}>
+                      <GlassTouchable onPress={() => setAddonModalView('tarp')} style={[s.addonRow, { marginTop: 12, borderStyle: 'dashed', borderWidth: 1, borderColor: '#3A404D' }]}>
                         <View style={[s.addonRowInner, { backgroundColor: 'transparent', justifyContent: 'center', borderTopWidth: 0, borderBottomWidth: 0 }]}>
                           <Ionicons name="layers-outline" size={20} color="#60A5FA" />
                           <Text style={[s.addonName, { color: '#60A5FA', textAlign: 'center', marginLeft: 8, flex: 0 }]}>Calculate Tarp Add-on</Text>
                         </View>
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => setAddingCustom(true)} style={[s.addonRow, { marginTop: 8, borderStyle: 'dashed', borderWidth: 1, borderColor: '#3A404D' }]}>
+                      </GlassTouchable>
+                      <GlassTouchable onPress={() => setAddingCustom(true)} style={[s.addonRow, { marginTop: 8, borderStyle: 'dashed', borderWidth: 1, borderColor: '#3A404D' }]}>
                         <View style={[s.addonRowInner, { backgroundColor: 'transparent', justifyContent: 'center', borderTopWidth: 0, borderBottomWidth: 0 }]}>
                           <Ionicons name="add" size={20} color="#E2C275" />
                           <Text style={[s.addonName, { color: '#E2C275', textAlign: 'center', marginLeft: 8, flex: 0 }]}>Create Custom Add-on</Text>
                         </View>
-                      </TouchableOpacity>
+                      </GlassTouchable>
                     </>
                   ) : (
                     <View style={{ marginTop: 12, padding: 16, backgroundColor: '#17191E', borderRadius: 14, borderWidth: 1, borderColor: '#3A404D' }}>
-                      <TextInput style={[s.textInput, { marginBottom: 12, padding: 12, fontSize: 15 }]} placeholder="Add-on Name" placeholderTextColor="#555D6A" value={draftAddonName} onChangeText={setDraftAddonName} />
-                      <TextInput style={[s.textInput, { marginBottom: 16, padding: 12, fontSize: 15 }]} placeholder="Price" placeholderTextColor="#555D6A" keyboardType="decimal-pad" value={draftAddonPrice} onChangeText={setDraftAddonPrice} />
+                      <TextInput style={[s.textInput, { marginBottom: 12, padding: 12, fontSize: 15 }]} placeholder="Add-on Name" placeholderTextColor="#7C8696" value={draftAddonName} onChangeText={setDraftAddonName} />
+                      <TextInput style={[s.textInput, { marginBottom: 16, padding: 12, fontSize: 15 }]} placeholder="Price" placeholderTextColor="#7C8696" keyboardType="decimal-pad" value={draftAddonPrice} onChangeText={setDraftAddonPrice} />
                       
-                      <TouchableOpacity onPress={() => setSaveAddonToList(!saveAddonToList)} style={[s.toggleRow, { marginBottom: 16 }]} activeOpacity={0.7}>
+                      <GlassTouchable onPress={() => setSaveAddonToList(!saveAddonToList)} style={[s.toggleRow, { marginBottom: 16 }]} activeOpacity={0.7}>
                         <View style={[s.toggleBox, saveAddonToList && s.toggleBoxActive]}>
                           {saveAddonToList && <Ionicons name="checkmark" size={14} color="#4ADE80" />}
                         </View>
                         <Text style={s.toggleLabel}>Save to add-ons list</Text>
-                      </TouchableOpacity>
+                      </GlassTouchable>
 
                       <View style={{ flexDirection: 'row', gap: 12 }}>
-                        <TouchableOpacity onPress={() => {
+                        <GlassTouchable onPress={() => {
                           Keyboard.dismiss();
                           setAddingCustom(false);
                           setDraftAddonName('');
                           setDraftAddonPrice('');
                         }} style={{ flex: 1, padding: 12, alignItems: 'center', borderRadius: 12, backgroundColor: '#2A2E35' }}>
                           <Text style={{ color: '#8E9BAE', fontWeight: '700' }}>Cancel</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => {
+                        </GlassTouchable>
+                        <GlassTouchable onPress={() => {
                           const p = parseFloat(draftAddonPrice);
                           if (!draftAddonName.trim() || isNaN(p) || p <= 0) {
                             Alert.alert('Missing Info', 'Enter an add-on name and a price greater than $0.');
@@ -298,15 +299,15 @@ function ServiceCard({ item }: { item: any }) {
                           setSaveAddonToList(false);
                         }} style={{ flex: 1, padding: 12, alignItems: 'center', borderRadius: 12, backgroundColor: '#E5C87E' }}>
                           <Text style={{ color: '#2A240A', fontWeight: '700' }}>Add</Text>
-                        </TouchableOpacity>
+                        </GlassTouchable>
                       </View>
                     </View>
                   )}
                 </ScrollView>
-                <TouchableOpacity onPress={() => { Keyboard.dismiss(); setAddonModalView(null); }} style={[s.cancelBtn, { marginHorizontal: 16, marginBottom: 4 }]}>
+                <GlassTouchable onPress={() => { Keyboard.dismiss(); setAddonModalView(null); }} style={[s.cancelBtn, { marginHorizontal: 16, marginBottom: 4 }]}>
                   <Text style={s.cancelBtnText}>Close</Text>
-                </TouchableOpacity>
-              </LinearGradient>
+                </GlassTouchable>
+              </GlassPanel>
             </KeyboardAvoidingView>
           </View>
         )}
@@ -315,11 +316,11 @@ function ServiceCard({ item }: { item: any }) {
           <View style={s.miniModalBg}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
               <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-                <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
+                <GlassPanel variant="sheet" colors={['#2A2D35','#181A1F']} style={s.miniModal}>
                   <Text style={s.miniModalTitle}>{draftAddonToQty?.name} — Quantity</Text>
                   <Text style={s.inputLabel}>QUANTITY</Text>
-                  <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftAddonQty} onChangeText={setDraftAddonQty} placeholder="Number of structures" placeholderTextColor="#555D6A" />
-                  <TouchableOpacity onPress={() => {
+                  <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftAddonQty} onChangeText={setDraftAddonQty} placeholder="Number of structures" placeholderTextColor="#7C8696" />
+                  <GlassTouchable onPress={() => {
                     const q = parseInt(draftAddonQty);
                     if (!draftAddonToQty || isNaN(q) || q <= 0) {
                       Alert.alert('Invalid Quantity', 'Enter a quantity of 1 or more.');
@@ -330,14 +331,14 @@ function ServiceCard({ item }: { item: any }) {
                     updateServiceAddons(item.id, [...current, { name: draftAddonToQty.name, price: draftAddonToQty.price, qty: q }]);
                     setAddonModalView('list');
                   }}>
-                    <LinearGradient colors={['#60A5FA','#3B82F6']} style={s.miniModalBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+                    <GlassPanel variant="accent" colors={['#60A5FA','#3B82F6']} style={s.miniModalBtn}>
                       <Text style={s.miniModalBtnText}>Save</Text>
-                    </LinearGradient>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => { Keyboard.dismiss(); setAddonModalView('list'); }} style={s.cancelBtn}>
+                    </GlassPanel>
+                  </GlassTouchable>
+                  <GlassTouchable onPress={() => { Keyboard.dismiss(); setAddonModalView('list'); }} style={s.cancelBtn}>
                     <Text style={s.cancelBtnText}>Back</Text>
-                  </TouchableOpacity>
-                </LinearGradient>
+                  </GlassTouchable>
+                </GlassPanel>
               </ScrollView>
             </KeyboardAvoidingView>
           </View>
@@ -346,7 +347,7 @@ function ServiceCard({ item }: { item: any }) {
         {addonModalView === 'tarp' && (
           <View style={s.modalOverlay}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '100%', flexShrink: 1, maxHeight: '100%' }}>
-              <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.modalSheet} start={{x:0,y:0}} end={{x:0,y:1}}>
+              <GlassPanel variant="sheet" colors={['#2A2D35', '#181A1F']} style={s.modalSheet}>
                 <Text style={[s.sheetTitle, { marginTop: 28 }]}>Calculate Tarp Add-on</Text>
                 <TarpModal
                   onClose={() => setAddonModalView(null)}
@@ -355,10 +356,10 @@ function ServiceCard({ item }: { item: any }) {
                     updateServiceAddons(item.id, [...current, { name, price, qty: 1 }]);
                   }}
                 />
-                <TouchableOpacity onPress={() => { Keyboard.dismiss(); setAddonModalView('list'); }} style={[s.cancelBtn, { marginHorizontal: 28, marginBottom: 8 }]}>
+                <GlassTouchable onPress={() => { Keyboard.dismiss(); setAddonModalView('list'); }} style={[s.cancelBtn, { marginHorizontal: 28, marginBottom: 8 }]}>
                   <Text style={s.cancelBtnText}>Back to Add-ons</Text>
-                </TouchableOpacity>
-              </LinearGradient>
+                </GlassTouchable>
+              </GlassPanel>
             </KeyboardAvoidingView>
           </View>
         )}
@@ -381,7 +382,7 @@ function ExpandingFab({ onOption }: { onOption: (v: string) => void }) {
   return (
     <>
       {open && (
-        <TouchableOpacity style={s.fabBackdrop} activeOpacity={1} onPress={() => setOpen(false)} />
+        <GlassTouchable style={s.fabBackdrop} activeOpacity={1} onPress={() => setOpen(false)} />
       )}
 
       <View style={s.fabContainer}>
@@ -389,26 +390,26 @@ function ExpandingFab({ onOption }: { onOption: (v: string) => void }) {
         {open && (
           <View style={s.fabOptionsCol}>
             {options.map((opt) => (
-              <TouchableOpacity
+              <GlassTouchable
                 key={opt.key}
                 activeOpacity={0.85}
                 onPress={() => { setOpen(false); onOption(opt.key); }}
               >
-                <LinearGradient colors={opt.colors} style={s.fabOptionInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+                <GlassPanel variant="accent" colors={opt.colors} style={s.fabOptionInner}>
                   <Ionicons name={opt.icon as any} size={18} color={opt.textColor} style={{ marginRight: 10 }} />
                   <Text style={[s.fabOptionText, { color: opt.textColor }]}>{opt.label}</Text>
-                </LinearGradient>
-              </TouchableOpacity>
+                </GlassPanel>
+              </GlassTouchable>
             ))}
           </View>
         )}
 
         {/* Main FAB */}
-        <TouchableOpacity style={s.fabWrap} onPress={() => setOpen(!open)} activeOpacity={0.85}>
-          <LinearGradient colors={open ? ['#555D6A','#3A404D'] : ['#E5C87E','#C4A836']} style={s.fabInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+        <GlassTouchable style={s.fabWrap} onPress={() => setOpen(!open)} activeOpacity={0.85}>
+          <GlassPanel variant="accent" colors={open ? ['#555D6A','#3A404D'] : ['#E5C87E','#C4A836']} style={s.fabInner}>
             <Ionicons name={open ? 'close' : 'add'} size={28} color={open ? '#FFF' : '#2A240A'} />
-          </LinearGradient>
-        </TouchableOpacity>
+          </GlassPanel>
+        </GlassTouchable>
       </View>
     </>
   );
@@ -494,6 +495,8 @@ export default function TicketScreen() {
   const avgPerClaim = ticketItems.length > 0 ? totalEarnings / ticketItems.length : 0;
 
   const viewShotRef = useRef<ViewShot>(null);
+  // Shared report images need an opaque background, so panels switch to solid only while capturing.
+  const [shooting, setShooting] = useState(false);
 
   const handleShare = async () => {
     if (Platform.OS === 'web') {
@@ -502,7 +505,10 @@ export default function TicketScreen() {
     }
     try {
       if (viewShotRef.current?.capture) {
-        const uri = await viewShotRef.current.capture();
+        setShooting(true);
+        await new Promise((r) => setTimeout(r, 120));
+        let uri: string;
+        try { uri = await viewShotRef.current.capture(); } finally { setShooting(false); }
         await Sharing.shareAsync(uri, { UTI: 'public.jpeg', mimeType: 'image/jpeg', dialogTitle: 'Share Daily Report' });
       }
     } catch (e) {
@@ -604,48 +610,50 @@ export default function TicketScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
+      <GlassBackdrop />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingBottom: 200 }}>
         {/* Android-only APK Upgrade Banner (shown ONLY on older Android APKs; never on iOS/Web) */}
         {showApkBanner && (
           <View style={s.apkBannerWrap}>
-            <LinearGradient colors={['#2B2312', '#1B1E25']} style={s.apkBannerInner} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <GlassPanel variant="card" colors={['#2B2312', '#1B1E25']} style={s.apkBannerInner}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                 <Ionicons name="sparkles" size={15} color="#E2C275" style={{ marginRight: 7 }} />
                 <Text style={s.apkBannerTitle}>New Android Update ({ANDROID_LATEST_VERSION})</Text>
-                <TouchableOpacity onPress={() => setApkBannerDismissed(true)} style={{ marginLeft: 'auto', padding: 2 }}>
+                <GlassTouchable onPress={() => setApkBannerDismissed(true)} style={{ marginLeft: 'auto', padding: 2 }}>
                   <Ionicons name="close" size={16} color="#8E9BAE" />
-                </TouchableOpacity>
+                </GlassTouchable>
               </View>
               <Text style={s.apkBannerDesc}>
                 Update your APK to get the new Floating Scope HUD with Hold-to-Talk voice dictation over other apps.
               </Text>
-              <TouchableOpacity
+              <GlassTouchable
                 onPress={() => Linking.openURL(ANDROID_LATEST_APK_URL)}
                 activeOpacity={0.85}
                 style={{ marginTop: 10 }}
               >
-                <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.apkBannerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <GlassPanel variant="accent" colors={['#FFEEB5', '#C4A836']} style={s.apkBannerBtn}>
                   <Ionicons name="download-outline" size={15} color="#2A240A" style={{ marginRight: 6 }} />
                   <Text style={s.apkBannerBtnText}>Download Updated APK</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </LinearGradient>
+                </GlassPanel>
+              </GlassTouchable>
+            </GlassPanel>
           </View>
         )}
 
-        <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 0.9 }} style={{ backgroundColor: '#13151A', paddingBottom: 20 }}>
+        <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 0.9 }} style={{ backgroundColor: shooting ? '#13151A' : 'transparent', paddingBottom: 20 }}>
+<GlassSolid on={shooting}>
       {/* Header with Date Nav */}
       <View style={s.header}>
         <View style={{ width: 38 }} />
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={s.headerLabel}>{isToday ? "Today's Earnings" : 'Viewing'}</Text>
           <View style={s.dateNav}>
-            <TouchableOpacity onPress={goToPrevDay} activeOpacity={0.7}>
-              <LinearGradient colors={['#2B2F38','#1D2027']} style={s.dateArrow} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassTouchable onPress={goToPrevDay} activeOpacity={0.7}>
+              <GlassPanel variant="button" colors={['#2B2F38','#1D2027']} style={s.dateArrow}>
                 <Ionicons name="chevron-back" size={18} color="#E2C275" />
-              </LinearGradient>
-            </TouchableOpacity>
-            <TouchableOpacity
+              </GlassPanel>
+            </GlassTouchable>
+            <GlassTouchable
               style={{ alignItems: 'center', marginHorizontal: 12 }}
               disabled={isToday}
               onPress={() => setCurrentDate(realToday)}
@@ -662,32 +670,32 @@ export default function TicketScreen() {
                   <Text style={s.todayPillText}>Jump to Today</Text>
                 </View>
               )}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={goToNextDay} activeOpacity={0.7}>
-              <LinearGradient colors={['#2B2F38','#1D2027']} style={s.dateArrow} start={{x:0,y:0}} end={{x:0,y:1}}>
+            </GlassTouchable>
+            <GlassTouchable onPress={goToNextDay} activeOpacity={0.7}>
+              <GlassPanel variant="button" colors={['#2B2F38','#1D2027']} style={s.dateArrow}>
                 <Ionicons name="chevron-forward" size={18} color="#E2C275" />
-              </LinearGradient>
-            </TouchableOpacity>
+              </GlassPanel>
+            </GlassTouchable>
           </View>
         </View>
-        <TouchableOpacity onPress={handleShare} activeOpacity={0.7}>
-          <LinearGradient colors={['#2B2F38','#1D2027']} style={s.dateArrow} start={{x:0,y:0}} end={{x:0,y:1}}>
+        <GlassTouchable onPress={handleShare} activeOpacity={0.7}>
+          <GlassPanel variant="button" colors={['#2B2F38','#1D2027']} style={s.dateArrow}>
             <Ionicons name="share-outline" size={18} color="#E2C275" />
-          </LinearGradient>
-        </TouchableOpacity>
+          </GlassPanel>
+        </GlassTouchable>
       </View>
 
       <View style={{ flex: 1 }}>
         {/* Earnings Summary */}
         <View style={s.summaryWrap}>
-          <LinearGradient colors={['#17191E', '#22262D']} style={s.summaryInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+          <GlassPanel variant="card" colors={['#17191E', '#22262D']} style={s.summaryInner}>
             <View style={s.sumRow}><Text style={s.sumLabel}>Total Earnings:</Text><Text style={s.sumValueGold}>${totalEarnings.toFixed(2)}</Text></View>
             <View style={s.sumRow}><Text style={s.sumLabel}>Total Expenses:</Text><Text style={s.sumValueRed}>${totalExpenses.toFixed(2)}</Text></View>
             <View style={[s.sumRow, s.sumRowLast]}>
               <Text style={s.netLabel}>Net:</Text>
               <Text style={s.netValue}>${net.toFixed(2)}</Text>
             </View>
-          </LinearGradient>
+          </GlassPanel>
         </View>
 
         {/* Services */}
@@ -708,9 +716,9 @@ export default function TicketScreen() {
                   <Text style={[s.expenseName, { flex: 1, marginRight: 12 }]} numberOfLines={2}>{exp.name}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <Text style={s.expenseAmount}>-${exp.amount.toFixed(2)}</Text>
-                    <TouchableOpacity onPress={() => confirmAction('Delete Expense', `Remove "${exp.name}" ($${exp.amount.toFixed(2)})?`, () => removeExpense(exp.id))}>
+                    <GlassTouchable onPress={() => confirmAction('Delete Expense', `Remove "${exp.name}" ($${exp.amount.toFixed(2)})?`, () => removeExpense(exp.id))}>
                       <Ionicons name="close-circle" size={20} color="#F87171" />
-                    </TouchableOpacity>
+                    </GlassTouchable>
                   </View>
                 </LinearGradient>
               </View>
@@ -721,42 +729,43 @@ export default function TicketScreen() {
         {/* Daily Summary */}
         <Text style={s.sectionLabel}>DAILY SUMMARY</Text>
         <View style={s.summaryCardWrap}>
-          <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.summaryCard} start={{x:0,y:0}} end={{x:0,y:1}}>
+          <GlassPanel variant="card" colors={['#2A2E35', '#1D2027']} style={s.summaryCard}>
             <View style={s.scRow}><Text style={s.scLabel}>Jobs</Text><Text style={s.scValue}>{ticketItems.length}</Text></View>
             <View style={s.scRow}><Text style={s.scLabel}>Services</Text><Text style={s.scValue}>{ticketItems.reduce((sm,i)=>sm+i.qty,0)}</Text></View>
             <View style={s.scRow}><Text style={s.scLabel}>Add-ons</Text><Text style={s.scValue}>{totalAddons}</Text></View>
             <View style={s.scRow}>
               <Text style={s.scLabel}>Miles Driven</Text>
-              <TouchableOpacity onPress={() => { setDraftOdoStart(odoStart > 0 ? String(odoStart) : ''); setDraftOdoEnd(odoEnd > 0 ? String(odoEnd) : ''); setMilesModalOpen(true); }}>
-                <LinearGradient colors={['#17191E','#22262D']} style={s.editMilesBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+              <GlassTouchable onPress={() => { setDraftOdoStart(odoStart > 0 ? String(odoStart) : ''); setDraftOdoEnd(odoEnd > 0 ? String(odoEnd) : ''); setMilesModalOpen(true); }}>
+                <GlassPanel variant="button" colors={['#17191E','#22262D']} style={s.editMilesBtn}>
                   <Text style={s.editMilesText}>Edit Miles</Text>
-                </LinearGradient>
-              </TouchableOpacity>
+                </GlassPanel>
+              </GlassTouchable>
               <Text style={s.scValue}>{milesDriven}</Text>
             </View>
             <View style={[s.scRow, { borderBottomWidth: 0 }]}><Text style={s.scLabelBold}>Avg Earning Per Claim</Text><Text style={s.scValueGold}>${avgPerClaim.toFixed(2)}</Text></View>
-          </LinearGradient>
+          </GlassPanel>
         </View>
       </View>
-      </ViewShot>
+      </GlassSolid>
+</ViewShot>
 
       {/* Export Report Section */}
       <View style={{ paddingHorizontal: 24, paddingBottom: 24 }}>
-        <TouchableOpacity onPress={handleExportCSV} activeOpacity={0.85} style={{ marginBottom: 20 }}>
-          <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.exportBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+        <GlassTouchable onPress={handleExportCSV} activeOpacity={0.85} style={{ marginBottom: 20 }}>
+          <GlassPanel variant="accent" colors={['#FFEEB5', '#C4A836']} style={s.exportBtnInner}>
             <Ionicons name="document-text-outline" size={20} color="#2A240A" style={{ marginRight: 8 }} />
             <Text style={s.exportBtnText}>Export CSV Report</Text>
-          </LinearGradient>
-        </TouchableOpacity>
+          </GlassPanel>
+        </GlassTouchable>
 
         {Platform.OS !== 'web' && (
-          <TouchableOpacity
+          <GlassTouchable
             style={s.otaFooter}
             activeOpacity={0.8}
             onPress={handleVersionTap}
           >
             <Text style={s.otaFooterText}>Seeker Companion · v1.2.0</Text>
-          </TouchableOpacity>
+          </GlassTouchable>
         )}
       </View>
 
@@ -769,13 +778,13 @@ export default function TicketScreen() {
       <Modal visible={modalVisible && modalView === 'tarp'} animationType="slide" transparent presentationStyle="overFullScreen">
         <View style={s.modalOverlay}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '100%', flexShrink: 1, maxHeight: '100%' }}>
-            <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.modalSheet} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassPanel variant="sheet" colors={['#2A2D35', '#181A1F']} style={s.modalSheet}>
               <Text style={[s.sheetTitle, { marginTop: 28 }]}>Add Tarp</Text>
               <TarpModal onClose={closeModal} />
-              <TouchableOpacity onPress={closeModal} style={[s.cancelBtn, { marginHorizontal: 28, marginBottom: 8 }]}>
+              <GlassTouchable onPress={closeModal} style={[s.cancelBtn, { marginHorizontal: 28, marginBottom: 8 }]}>
                 <Text style={s.cancelBtnText}>Close</Text>
-              </TouchableOpacity>
-            </LinearGradient>
+              </GlassTouchable>
+            </GlassPanel>
           </KeyboardAvoidingView>
         </View>
       </Modal>
@@ -784,7 +793,7 @@ export default function TicketScreen() {
       <Modal visible={modalVisible && modalView !== 'tarp'} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={closeModal}>
         <View style={s.modalOverlay}>
           {modalView === 'catalog' ? (
-            <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.modalSheet} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassPanel variant="sheet" colors={['#2A2D35', '#181A1F']} style={s.modalSheet}>
               <Text style={[s.sheetTitle, { marginTop: 28 }]}>Add Service</Text>
               <ScrollView contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 24 }}>
                 {allServices.map((svc, idx) => {
@@ -793,78 +802,78 @@ export default function TicketScreen() {
                   return (
                     <View key={`${svc.name}-${idx}`} style={s.svcOuter}>
                       <LinearGradient colors={['#252930', '#1D2027']} style={s.svcInner} start={{x:0,y:0}} end={{x:0,y:1}}>
-                        <TouchableOpacity onPress={() => toggleFavorite(svc.name)} style={s.starBtn} activeOpacity={0.6}>
+                        <GlassTouchable onPress={() => toggleFavorite(svc.name)} style={s.starBtn} activeOpacity={0.6}>
                           <Ionicons name={isFav ? 'star' : 'star-outline'} size={20} color={isFav ? '#E2C275' : '#3A404D'} />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={{ flex: 1, marginRight: 10 }} onPress={() => { addService(svc.name, svc.price); closeModal(); }} activeOpacity={0.7}>
+                        </GlassTouchable>
+                        <GlassTouchable style={{ flex: 1, marginRight: 10 }} onPress={() => { addService(svc.name, svc.price); closeModal(); }} activeOpacity={0.7}>
                           <Text style={s.svcName}>{svc.name}</Text>
-                        </TouchableOpacity>
+                        </GlassTouchable>
                         <View style={s.svcPriceBadge}><Text style={s.svcPrice}>${svc.price.toFixed(2)}</Text></View>
                         {isCustom && (
-                          <TouchableOpacity
+                          <GlassTouchable
                             onPress={() => confirmAction('Delete Custom Service', `Remove "${svc.name}" from your saved service list?`, () => removeCustomService(svc.name))}
                             style={{ marginLeft: 10, padding: 4 }}
                             activeOpacity={0.7}
                           >
                             <Ionicons name="trash-outline" size={18} color="#F87171" />
-                          </TouchableOpacity>
+                          </GlassTouchable>
                         )}
                       </LinearGradient>
                     </View>
                   );
                 })}
               </ScrollView>
-              <TouchableOpacity onPress={closeModal} style={[s.cancelBtn, { marginHorizontal: 28, marginBottom: 8 }]}>
+              <GlassTouchable onPress={closeModal} style={[s.cancelBtn, { marginHorizontal: 28, marginBottom: 8 }]}>
                 <Text style={s.cancelBtnText}>Close</Text>
-              </TouchableOpacity>
-            </LinearGradient>
+              </GlassTouchable>
+            </GlassPanel>
           ) : (
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '100%', flexShrink: 1, maxHeight: '100%' }}>
-              <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.modalSheet} start={{x:0,y:0}} end={{x:0,y:1}}>
+              <GlassPanel variant="sheet" colors={['#2A2D35', '#181A1F']} style={s.modalSheet}>
 
                 {modalView === 'custom' ? (
                   <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 40, paddingTop: 28 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                     <Text style={s.sheetTitle}>Custom Service</Text>
                     <Text style={s.inputLabel}>SERVICE NAME</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. Special Repair" placeholderTextColor="#555D6A" value={customName} onChangeText={setCustomName} />
+                    <TextInput style={s.textInput} placeholder="e.g. Special Repair" placeholderTextColor="#7C8696" value={customName} onChangeText={setCustomName} />
                     <Text style={s.inputLabel}>PRICE</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. 150.00" placeholderTextColor="#555D6A" keyboardType="decimal-pad" returnKeyType="done" value={customPrice} onChangeText={setCustomPrice} />
+                    <TextInput style={s.textInput} placeholder="e.g. 150.00" placeholderTextColor="#7C8696" keyboardType="decimal-pad" returnKeyType="done" value={customPrice} onChangeText={setCustomPrice} />
 
                     {/* Save to list toggle */}
-                    <TouchableOpacity onPress={() => setSaveToList(!saveToList)} style={s.toggleRow} activeOpacity={0.7}>
+                    <GlassTouchable onPress={() => setSaveToList(!saveToList)} style={s.toggleRow} activeOpacity={0.7}>
                       <View style={[s.toggleBox, saveToList && s.toggleBoxActive]}>
                         {saveToList && <Ionicons name="checkmark" size={14} color="#4ADE80" />}
                       </View>
                       <Text style={s.toggleLabel}>Save to service list for future use</Text>
-                    </TouchableOpacity>
+                    </GlassTouchable>
 
-                    <TouchableOpacity onPress={submitCustom} activeOpacity={0.85}>
-                      <LinearGradient colors={['#E5C87E','#C4A836']} style={s.submitBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+                    <GlassTouchable onPress={submitCustom} activeOpacity={0.85}>
+                      <GlassPanel variant="accent" colors={['#E5C87E','#C4A836']} style={s.submitBtn}>
                         <Text style={s.submitBtnText}>Add to Ticket</Text>
-                      </LinearGradient>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={closeModal} style={s.cancelBtn}>
+                      </GlassPanel>
+                    </GlassTouchable>
+                    <GlassTouchable onPress={closeModal} style={s.cancelBtn}>
                       <Text style={s.cancelBtnText}>Cancel</Text>
-                    </TouchableOpacity>
+                    </GlassTouchable>
                   </ScrollView>
                 ) : (
                   <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 40, paddingTop: 28 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                     <Text style={s.sheetTitle}>Add Expense</Text>
                     <Text style={s.inputLabel}>DESCRIPTION</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. Gas" placeholderTextColor="#555D6A" value={expName} onChangeText={setExpName} />
+                    <TextInput style={s.textInput} placeholder="e.g. Gas" placeholderTextColor="#7C8696" value={expName} onChangeText={setExpName} />
                     <Text style={s.inputLabel}>AMOUNT</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. 45.00" placeholderTextColor="#555D6A" keyboardType="decimal-pad" returnKeyType="done" value={expAmount} onChangeText={setExpAmount} />
-                    <TouchableOpacity onPress={submitExpense} activeOpacity={0.85}>
-                      <LinearGradient colors={['#F87171','#C53030']} style={s.submitBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+                    <TextInput style={s.textInput} placeholder="e.g. 45.00" placeholderTextColor="#7C8696" keyboardType="decimal-pad" returnKeyType="done" value={expAmount} onChangeText={setExpAmount} />
+                    <GlassTouchable onPress={submitExpense} activeOpacity={0.85}>
+                      <GlassPanel variant="accent" colors={['#F87171','#C53030']} style={s.submitBtn}>
                         <Text style={s.submitBtnText}>Add Expense</Text>
-                      </LinearGradient>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={closeModal} style={s.cancelBtn}>
+                      </GlassPanel>
+                    </GlassTouchable>
+                    <GlassTouchable onPress={closeModal} style={s.cancelBtn}>
                       <Text style={s.cancelBtnText}>Cancel</Text>
-                    </TouchableOpacity>
+                    </GlassTouchable>
                   </ScrollView>
                 )}
-              </LinearGradient>
+              </GlassPanel>
             </KeyboardAvoidingView>
           )}
         </View>
@@ -875,13 +884,13 @@ export default function TicketScreen() {
         <View style={s.miniModalBg}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
             <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-              <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
+              <GlassPanel variant="sheet" colors={['#2A2D35','#181A1F']} style={s.miniModal}>
                 <Text style={s.miniModalTitle}>Odometer</Text>
                 <Text style={s.inputLabel}>START</Text>
-                <TextInput style={s.textInput} placeholder="e.g. 45000" placeholderTextColor="#555D6A" keyboardType="number-pad" returnKeyType="done" value={draftOdoStart} onChangeText={setDraftOdoStart} />
+                <TextInput style={s.textInput} placeholder="e.g. 45000" placeholderTextColor="#7C8696" keyboardType="number-pad" returnKeyType="done" value={draftOdoStart} onChangeText={setDraftOdoStart} />
                 <Text style={s.inputLabel}>END</Text>
-                <TextInput style={s.textInput} placeholder="e.g. 45120" placeholderTextColor="#555D6A" keyboardType="number-pad" returnKeyType="done" value={draftOdoEnd} onChangeText={setDraftOdoEnd} />
-                <TouchableOpacity onPress={() => {
+                <TextInput style={s.textInput} placeholder="e.g. 45120" placeholderTextColor="#7C8696" keyboardType="number-pad" returnKeyType="done" value={draftOdoEnd} onChangeText={setDraftOdoEnd} />
+                <GlassTouchable onPress={() => {
                   const startVal = parseInt(draftOdoStart) || 0;
                   const endVal = parseInt(draftOdoEnd) || 0;
                   if (endVal > 0 && endVal < startVal) {
@@ -892,14 +901,14 @@ export default function TicketScreen() {
                   setOdo(startVal, endVal);
                   setMilesModalOpen(false);
                 }}>
-                  <LinearGradient colors={['#E5C87E','#C4A836']} style={s.submitBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+                  <GlassPanel variant="accent" colors={['#E5C87E','#C4A836']} style={s.submitBtn}>
                     <Text style={s.submitBtnText}>Save</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { Keyboard.dismiss(); setMilesModalOpen(false); }} style={s.cancelBtn}>
+                  </GlassPanel>
+                </GlassTouchable>
+                <GlassTouchable onPress={() => { Keyboard.dismiss(); setMilesModalOpen(false); }} style={s.cancelBtn}>
                   <Text style={s.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
-              </LinearGradient>
+                </GlassTouchable>
+              </GlassPanel>
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
@@ -982,7 +991,7 @@ const s = StyleSheet.create({
   modalSheet: { borderRadius: 32, paddingBottom: 4, maxHeight: '90%', borderTopWidth: 1, borderTopColor: '#454C59', borderBottomWidth: 1, borderBottomColor: '#0E1013', overflow: 'hidden', flexShrink: 1 },
   sheetTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginBottom: 16, textAlign: 'center' },
   inputLabel: { color: '#8E9BAE', fontSize: 11, fontWeight: '800', letterSpacing: 2, marginBottom: 10, marginLeft: 4 },
-  textInput: { backgroundColor: '#17191E', color: '#FFFFFF', fontSize: 18, fontWeight: '700', padding: 18, borderRadius: 16, borderWidth: 1, borderColor: '#2A2E35', marginBottom: 24 },
+  textInput: { backgroundColor: 'rgba(8,9,12,0.55)', color: '#FFFFFF', fontSize: 18, fontWeight: '700', padding: 18, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', marginBottom: 24 },
   submitBtn: { paddingVertical: 18, borderRadius: 28, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#FFEEB5', borderBottomWidth: 1, borderBottomColor: '#8C741D' },
   submitBtnText: { color: '#2A240A', fontSize: 17, fontWeight: '800' },
   svcOuter: { marginBottom: 10, borderRadius: 18 },
@@ -1000,7 +1009,7 @@ const s = StyleSheet.create({
   miniModalBg: { flex: 1, backgroundColor: 'rgba(10,11,14,0.85)', justifyContent: 'center', paddingHorizontal: 30, paddingVertical: 24 },
   miniModal: { borderRadius: 28, padding: 24, borderTopWidth: 1, borderTopColor: '#454C59', borderBottomWidth: 1, borderBottomColor: '#0E1013', flexShrink: 1 },
   miniModalTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', marginBottom: 16, textAlign: 'center' },
-  noteInput: { backgroundColor: '#17191E', color: '#FFFFFF', fontSize: 16, padding: 18, borderRadius: 16, borderWidth: 1, borderColor: '#2A2E35', marginBottom: 16, minHeight: 100, textAlignVertical: 'top' },
+  noteInput: { backgroundColor: 'rgba(8,9,12,0.55)', color: '#FFFFFF', fontSize: 16, padding: 18, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', marginBottom: 16, minHeight: 100, textAlignVertical: 'top' },
   miniModalBtn: { paddingVertical: 14, borderRadius: 24, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#FFEEB5', borderBottomWidth: 1, borderBottomColor: '#8C741D' },
   miniModalBtnText: { color: '#2A240A', fontSize: 16, fontWeight: '800' },
   cancelBtn: { paddingVertical: 12, borderRadius: 20, alignItems: 'center', backgroundColor: '#2A2E35', marginTop: 8, borderTopWidth: 1, borderTopColor: '#3A404D', borderBottomWidth: 1, borderBottomColor: '#0E1013' },

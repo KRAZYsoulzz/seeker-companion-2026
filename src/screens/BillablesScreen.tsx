@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TextInput, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassBackdrop, GlassPanel, GlassTouchable } from '../ui/glass';
 import { carriers, carrierBillables, BillableStatus } from '../data/carriers';
 
 function summarizeCarrier(rules: Record<string, BillableStatus> | undefined) {
@@ -32,6 +33,7 @@ export default function BillablesScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
+      <GlassBackdrop />
       {/* Compact Header */}
       <View style={s.header}>
         <Text style={s.headerLabel}>REFERENCE · {filtered.length} CARRIERS</Text>
@@ -40,22 +42,22 @@ export default function BillablesScreen() {
 
       {/* Compact Search Bar */}
       <View style={s.searchWrap}>
-        <LinearGradient colors={['#17191E', '#20242C']} style={s.searchInner} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+        <GlassPanel variant="card" colors={['#17191E', '#20242C']} style={s.searchInner}>
           <Ionicons name="search" size={18} color="#8E9BAE" />
           <TextInput
             style={s.searchInput}
             placeholder="Search carriers..."
-            placeholderTextColor="#5E6878"
+            placeholderTextColor="#8791A1"
             value={search}
             onChangeText={setSearch}
             returnKeyType="search"
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <GlassTouchable onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="close-circle" size={18} color="#8E9BAE" />
-            </TouchableOpacity>
+            </GlassTouchable>
           )}
-        </LinearGradient>
+        </GlassPanel>
       </View>
 
       {/* Compact Carrier List */}
@@ -78,7 +80,7 @@ export default function BillablesScreen() {
 
             return (
               <View key={carrier.id} style={[s.cardOuter, isExpanded && s.cardOuterExpanded]}>
-                <TouchableOpacity
+                <GlassTouchable
                   onPress={() => setExpandedId(isExpanded ? null : carrier.id)}
                   activeOpacity={0.75}
                 >
@@ -111,7 +113,7 @@ export default function BillablesScreen() {
                       />
                     </View>
                   </LinearGradient>
-                </TouchableOpacity>
+                </GlassTouchable>
 
                 {isExpanded && rules && (
                   <View style={s.rulesBox}>

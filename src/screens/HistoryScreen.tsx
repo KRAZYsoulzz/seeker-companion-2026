@@ -1,10 +1,11 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Modal, StyleSheet, KeyboardAvoidingView, Platform, TextInput, Alert } from 'react-native';
+import { View, Text, ScrollView, Modal, StyleSheet, KeyboardAvoidingView, Platform, TextInput, Alert } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassBackdrop, GlassPanel, GlassTouchable, GlassSolid } from '../ui/glass';
 import { useAppStore, computeDayTotals, DayData } from '../logic/store';
 
 // ── Date range helpers (week runs Friday–Thursday) ──
@@ -133,6 +134,8 @@ export default function HistoryScreen() {
   const fmtRange = (s: string, e: string) => `${fmtDate(s)} – ${fmtDate(e)}`;
 
   const viewShotRef = useRef<ViewShot>(null);
+  // Shared report images need an opaque background, so panels switch to solid only while capturing.
+  const [shooting, setShooting] = useState(false);
 
   const handleShare = async () => {
     if (Platform.OS === 'web') {
@@ -141,7 +144,10 @@ export default function HistoryScreen() {
     }
     try {
       if (viewShotRef.current?.capture) {
-        const uri = await viewShotRef.current.capture();
+        setShooting(true);
+        await new Promise((r) => setTimeout(r, 120));
+        let uri: string;
+        try { uri = await viewShotRef.current.capture(); } finally { setShooting(false); }
         await Sharing.shareAsync(uri, { UTI: 'public.jpeg', mimeType: 'image/jpeg', dialogTitle: 'Share P&L Report' });
       }
     } catch (error) {
@@ -215,7 +221,7 @@ export default function HistoryScreen() {
       const hasMultiDayRange = !!draftStart && !!draftEnd && draftEnd !== draftStart;
 
       days.push(
-        <TouchableOpacity key={dateStr} onPress={handlePress} activeOpacity={0.8} style={s.calCell}>
+        <GlassTouchable key={dateStr} onPress={handlePress} activeOpacity={0.8} style={s.calCell}>
           {inRange && <View style={s.calRangeBg} />}
           {isStart && hasMultiDayRange && <View style={[s.calRangeBg, { left: '50%', borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }]} />}
           {isEnd && hasMultiDayRange && <View style={[s.calRangeBg, { right: '50%', borderTopRightRadius: 0, borderBottomRightRadius: 0 }]} />}
@@ -236,7 +242,7 @@ export default function HistoryScreen() {
               <Text style={[s.calDayText, inRange && s.calDayTextInRange, isToday && s.calDayTextToday]}>{d}</Text>
             )}
           </View>
-        </TouchableOpacity>
+        </GlassTouchable>
       );
     }
 
@@ -251,26 +257,28 @@ export default function HistoryScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
+      <GlassBackdrop />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingBottom: 160 }}>
-        <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 0.9 }} style={{ backgroundColor: '#13151A', paddingBottom: 20 }}>
+        <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 0.9 }} style={{ backgroundColor: shooting ? '#13151A' : 'transparent', paddingBottom: 20 }}>
+<GlassSolid on={shooting}>
           <View style={s.header}>
             <View style={{ width: 44 }} />
             <View style={{ flex: 1, alignItems: 'center' }}>
               <Text style={s.headerLabel}>Performance</Text>
               <Text style={s.headerTitle}>P&L Dashboard</Text>
             </View>
-            <TouchableOpacity onPress={handleShare}>
-              <LinearGradient colors={['#2A2E35','#1D2027']} style={s.shareBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassTouchable onPress={handleShare}>
+              <GlassPanel variant="button" colors={['#2A2E35','#1D2027']} style={s.shareBtnInner}>
                 <Ionicons name="share-outline" size={20} color="#E2C275" />
-              </LinearGradient>
-            </TouchableOpacity>
+              </GlassPanel>
+            </GlassTouchable>
           </View>
 
       <View style={{ flex: 1 }}>
         {/* Filter Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>
           {filters.map((f) => (
-            <TouchableOpacity key={f.key} onPress={() => handleFilterPress(f.key)} activeOpacity={0.8}>
+            <GlassTouchable key={f.key} onPress={() => handleFilterPress(f.key)} activeOpacity={0.8}>
               {filter === f.key ? (
                 <LinearGradient colors={['#17191E','#22262D']} style={s.filterActive} start={{x:0,y:0}} end={{x:0,y:1}}>
                   <Text style={s.filterActiveText}>{f.label}</Text>
@@ -280,7 +288,7 @@ export default function HistoryScreen() {
                   <Text style={s.filterInactiveText}>{f.label}</Text>
                 </View>
               )}
-            </TouchableOpacity>
+            </GlassTouchable>
           ))}
         </ScrollView>
 
@@ -294,15 +302,15 @@ export default function HistoryScreen() {
             <TextInput 
               style={{ flex: 1, height: 48, color: '#FFFFFF', paddingHorizontal: 12, fontSize: 15 }}
               placeholder="Filter by type (e.g. Solo, Tarp)"
-              placeholderTextColor="#555D6A"
+              placeholderTextColor="#7C8696"
               value={searchQuery}
               onChangeText={setSearchQuery}
               clearButtonMode="while-editing"
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <GlassTouchable onPress={() => setSearchQuery('')}>
                 <Ionicons name="close-circle" size={18} color="#8E9BAE" />
-              </TouchableOpacity>
+              </GlassTouchable>
             )}
           </View>
         </View>
@@ -310,10 +318,10 @@ export default function HistoryScreen() {
         {/* Summary Cards Row 1 */}
         <View style={s.cardRow}>
           <View style={s.cardWrap}>
-            <LinearGradient colors={['#2A2E35','#1D2027']} style={s.statCard} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassPanel variant="card" colors={['#2A2E35','#1D2027']} style={s.statCard}>
               <Text style={s.statLabel}>TOTAL{'\n'}EARNINGS</Text>
               <Text style={s.statValueGold}>${totalRevenue.toFixed(2)}</Text>
-            </LinearGradient>
+            </GlassPanel>
           </View>
           <View style={s.cardWrap}>
             <LinearGradient colors={['#17191E','#22262D']} style={[s.statCard, s.statCardInset]} start={{x:0,y:0}} end={{x:0,y:1}}>
@@ -385,14 +393,14 @@ export default function HistoryScreen() {
             const t = computeDayTotals(day, searchQuery);
             return (
               <View key={dateStr} style={s.dayBlock}>
-                <LinearGradient colors={['#2A2E35','#1D2027']} style={s.dayHeader} start={{x:0,y:0}} end={{x:0,y:1}}>
+                <GlassPanel variant="card" colors={['#2A2E35','#1D2027']} style={s.dayHeader}>
                   <Text style={s.dayDateText}>
                     {new Date(dateStr + 'T12:00:00').toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year: 'numeric' })}
                   </Text>
                   <View style={s.dayTotalBadge}>
                     <Text style={s.dayTotalText}>${t.totalEarnings.toFixed(2)}</Text>
                   </View>
-                </LinearGradient>
+                </GlassPanel>
 
                 {day.ticketItems.map((item) => {
                   const queries = searchQuery.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
@@ -418,9 +426,9 @@ export default function HistoryScreen() {
                           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', marginRight: 10 }}>
                             <Text style={s.claimName} numberOfLines={2}>{item.name}</Text>
                             {hasNotes && (
-                              <TouchableOpacity onPress={() => { setNoteText(item.notes || ''); setNoteModalOpen(true); }} style={s.noteBadge}>
+                              <GlassTouchable onPress={() => { setNoteText(item.notes || ''); setNoteModalOpen(true); }} style={s.noteBadge}>
                                 <Ionicons name="chatbubble-ellipses" size={14} color="#60A5FA" />
-                              </TouchableOpacity>
+                              </GlassTouchable>
                             )}
                           </View>
                           <Text style={s.claimPrice}>${claimTotal.toFixed(2)}</Text>
@@ -449,46 +457,47 @@ export default function HistoryScreen() {
           })
         )}
       </View>
-      </ViewShot>
+      </GlassSolid>
+</ViewShot>
       </ScrollView>
 
       {/* Note Viewer */}
       <Modal visible={noteModalOpen} transparent animationType="fade">
-        <TouchableOpacity style={s.noteModalBg} activeOpacity={1} onPress={() => setNoteModalOpen(false)}>
-          <LinearGradient colors={['#2A2D35','#181A1F']} style={s.noteModal} start={{x:0,y:0}} end={{x:0,y:1}}>
+        <GlassTouchable style={s.noteModalBg} activeOpacity={1} onPress={() => setNoteModalOpen(false)}>
+          <GlassPanel variant="sheet" colors={['#2A2D35','#181A1F']} style={s.noteModal}>
               <View style={{ alignItems: 'center', marginBottom: 20 }}>
                 <Text style={s.noteModalTitle}>📝 Notes</Text>
               </View>
             <Text style={s.noteModalText}>{noteText}</Text>
-            <TouchableOpacity onPress={() => setNoteModalOpen(false)}>
-              <LinearGradient colors={['#2B2F38','#1D2027']} style={s.noteModalBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassTouchable onPress={() => setNoteModalOpen(false)}>
+              <GlassPanel variant="button" colors={['#2B2F38','#1D2027']} style={s.noteModalBtn}>
                 <Text style={s.noteModalBtnText}>Close</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </LinearGradient>
-        </TouchableOpacity>
+              </GlassPanel>
+            </GlassTouchable>
+          </GlassPanel>
+        </GlassTouchable>
       </Modal>
 
       {/* Custom Date Modal */}
       <Modal visible={customModalOpen} transparent animationType="slide">
         <View style={s.noteModalBg}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
-            <LinearGradient colors={['#2A2D35','#181A1F']} style={s.noteModal} start={{x:0,y:0}} end={{x:0,y:1}}>
+            <GlassPanel variant="sheet" colors={['#2A2D35','#181A1F']} style={s.noteModal}>
               <View style={{ alignItems: 'center', marginBottom: 20 }}>
                 <Text style={s.noteModalTitle}>📅 Select Range</Text>
                 <Text style={s.calSub}>{draftStart ? (draftEnd ? (draftEnd === draftStart ? fmtDate(draftStart) : `${fmtDate(draftStart)} — ${fmtDate(draftEnd)}`) : `${fmtDate(draftStart)} (tap end date or Apply)`) : 'Tap a date to start'}</Text>
               </View>
               
               <View style={s.calHeader}>
-                <TouchableOpacity onPress={() => changeMonth(-1)} style={s.calNavBtn}>
+                <GlassTouchable onPress={() => changeMonth(-1)} style={s.calNavBtn}>
                   <Ionicons name="chevron-back" size={20} color="#E2C275" />
-                </TouchableOpacity>
+                </GlassTouchable>
                 <Text style={s.calMonthTitle}>
                   {calDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
                 </Text>
-                <TouchableOpacity onPress={() => changeMonth(1)} style={s.calNavBtn}>
+                <GlassTouchable onPress={() => changeMonth(1)} style={s.calNavBtn}>
                   <Ionicons name="chevron-forward" size={20} color="#E2C275" />
-                </TouchableOpacity>
+                </GlassTouchable>
               </View>
 
               <View style={s.calWeekDays}>
@@ -501,7 +510,7 @@ export default function HistoryScreen() {
                 {renderCalendar()}
               </View>
 
-              <TouchableOpacity onPress={applyCustomDates} disabled={!draftStart} style={{ marginTop: 10 }}>
+              <GlassTouchable onPress={applyCustomDates} disabled={!draftStart} style={{ marginTop: 10 }}>
                 <LinearGradient 
                   colors={!draftStart ? ['#3A404D','#2A2E35'] : ['#E5C87E','#C4A836']} 
                   style={s.applyBtn} 
@@ -509,11 +518,11 @@ export default function HistoryScreen() {
                 >
                   <Text style={[s.applyBtnText, !draftStart && { color: '#555D6A' }]}>Apply Filter</Text>
                 </LinearGradient>
-              </TouchableOpacity>
-                <TouchableOpacity onPress={() => setCustomModalOpen(false)} style={[s.noteModalBtn, { marginTop: 12 }]}>
+              </GlassTouchable>
+                <GlassTouchable onPress={() => setCustomModalOpen(false)} style={[s.noteModalBtn, { marginTop: 12 }]}>
                 <Text style={s.noteModalBtnText}>Cancel</Text>
-              </TouchableOpacity>
-            </LinearGradient>
+              </GlassTouchable>
+            </GlassPanel>
           </KeyboardAvoidingView>
         </View>
       </Modal>

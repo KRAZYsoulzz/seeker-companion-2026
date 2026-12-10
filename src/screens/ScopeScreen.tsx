@@ -1,6 +1,6 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, TextInput, Modal,
+  View, Text, ScrollView, TextInput, Modal,
   StyleSheet, Platform, KeyboardAvoidingView, Alert, Share, Keyboard,
   AppState, PermissionsAndroid, Linking
 } from 'react-native';
@@ -12,6 +12,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassBackdrop, GlassPanel, GlassTouchable } from '../ui/glass';
 import {
   useAppStore,
   ElevationId,
@@ -630,7 +631,7 @@ export default function ScopeScreen() {
     const items = elevations[meta.id] || [];
     return (
       <View key={meta.id} style={s.quadWrap}>
-        <LinearGradient colors={['#242830', '#1A1D24']} style={s.quadCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+        <GlassPanel variant="card" colors={['#242830', '#1A1D24']} style={s.quadCard}>
           {/* Quadrant Top Bar */}
           <View style={s.quadHeader}>
             <View style={[s.elevPill, { backgroundColor: meta.pillBg, borderColor: meta.pillBorder }]}>
@@ -640,69 +641,70 @@ export default function ScopeScreen() {
             </View>
             <View style={s.quadHeaderBtns}>
               {items.length > 0 && (
-                <TouchableOpacity
+                <GlassTouchable
                   onPress={() => handleShareText(`${meta.title} Elevation`, formatElevationText(items))}
                   style={s.miniIconBtn}
                   activeOpacity={0.7}
                 >
                   <Ionicons name="copy-outline" size={14} color="#8E9BAE" />
-                </TouchableOpacity>
+                </GlassTouchable>
               )}
-              <TouchableOpacity
+              <GlassTouchable
                 onPress={() => openAdd(meta.id)}
                 style={[s.miniAddBtn, { borderColor: meta.pillBorder, backgroundColor: meta.pillBg }]}
                 activeOpacity={0.75}
               >
                 <Ionicons name="add" size={16} color={meta.accent} />
-              </TouchableOpacity>
+              </GlassTouchable>
             </View>
           </View>
 
           {/* Items or Empty Tap Target */}
           {items.length === 0 ? (
-            <TouchableOpacity style={s.quadEmpty} onPress={() => openAdd(meta.id)} activeOpacity={0.7}>
+            <GlassTouchable style={s.quadEmpty} onPress={() => openAdd(meta.id)} activeOpacity={0.7}>
               <Ionicons name="add-circle-outline" size={20} color="#3A404D" />
               <Text style={s.quadEmptyText}>Tap to add</Text>
-            </TouchableOpacity>
+            </GlassTouchable>
           ) : (
             <View style={s.quadList}>
               {items.map((item) => (
                 <View key={item.id} style={s.damageRow}>
-                  <TouchableOpacity style={{ flex: 1 }} onPress={() => openEdit(meta.id, item)} activeOpacity={0.7}>
+                  <GlassTouchable style={{ flex: 1 }} onPress={() => openEdit(meta.id, item)} activeOpacity={0.7}>
                     <Text style={s.damageText}>{item.text}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                  </GlassTouchable>
+                  <GlassTouchable
                     onPress={() => removeScopeItem(meta.id, item.id)}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     style={{ marginLeft: 6 }}
                   >
                     <Ionicons name="close-circle" size={16} color="#5E6878" />
-                  </TouchableOpacity>
+                  </GlassTouchable>
                 </View>
               ))}
             </View>
           )}
-        </LinearGradient>
+        </GlassPanel>
       </View>
     );
   };
 
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
+      <GlassBackdrop />
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => setPreviewOpen(true)} activeOpacity={0.75}>
-          <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.headerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+        <GlassTouchable onPress={() => setPreviewOpen(true)} activeOpacity={0.75}>
+          <GlassPanel variant="button" colors={['#2A2E35', '#1D2027']} style={s.headerBtn}>
             <Ionicons name="image-outline" size={19} color="#E2C275" />
-          </LinearGradient>
-        </TouchableOpacity>
+          </GlassPanel>
+        </GlassTouchable>
 
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={s.headerLabel}>EXTERIOR · {totalCount} {totalCount === 1 ? 'ITEM' : 'ITEMS'}</Text>
           <Text style={s.headerTitle}>Scope Sheet</Text>
         </View>
 
-        <TouchableOpacity
+        <GlassTouchable
           onPress={() => {
             if (totalCount === 0) {
               showToast('Scope sheet is already empty');
@@ -719,10 +721,10 @@ export default function ScopeScreen() {
           }}
           activeOpacity={0.75}
         >
-          <LinearGradient colors={['#2A1A1A', '#1D2027']} style={s.headerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+          <GlassPanel variant="button" colors={['#2A1A1A', '#1D2027']} style={s.headerBtn}>
             <Ionicons name="trash-outline" size={18} color={totalCount > 0 ? '#F87171' : '#555D6A'} />
-          </LinearGradient>
-        </TouchableOpacity>
+          </GlassPanel>
+        </GlassTouchable>
       </View>
 
       {statusToast && (
@@ -735,7 +737,7 @@ export default function ScopeScreen() {
         {/* Android-only Floating HUD Control Card (hidden on iOS & Web) */}
         {overlaySupported && (
           <View style={s.hudCardWrap}>
-            <LinearGradient colors={['#242830', '#1A1D24']} style={s.hudCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <GlassPanel variant="card" colors={['#242830', '#1A1D24']} style={s.hudCard}>
               <View style={s.hudTopRow}>
                 <View style={{ flex: 1 }}>
                   <View style={s.hudTitleRow}>
@@ -756,12 +758,10 @@ export default function ScopeScreen() {
                 </View>
               </View>
 
-              <TouchableOpacity onPress={handleToggleHud} activeOpacity={0.85} style={{ marginTop: 10 }}>
-                <LinearGradient
+              <GlassTouchable onPress={handleToggleHud} activeOpacity={0.85} style={{ marginTop: 10 }}>
+                <GlassPanel variant="accent"
                   colors={hudRunning ? ['#3A1E20', '#261416'] : ['#E5C87E', '#C4A836']}
                   style={[s.hudBtn, hudRunning && s.hudBtnStop]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
                 >
                   <Ionicons
                     name={hudRunning ? 'stop-circle-outline' : 'radio-button-on'}
@@ -778,16 +778,16 @@ export default function ScopeScreen() {
                           ? 'Allow Mic & Launch HUD'
                           : 'Launch Floating HUD'}
                   </Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </LinearGradient>
+                </GlassPanel>
+              </GlassTouchable>
+            </GlassPanel>
           </View>
         )}
 
         {/* Android-only APK Upgrade Banner (shown ONLY on older Android APKs without Floating HUD) */}
         {Platform.OS === 'android' && !overlaySupported && !!ANDROID_LATEST_APK_URL && (
           <View style={s.hudCardWrap}>
-            <LinearGradient colors={['#292313', '#1B1D24']} style={[s.hudCard, { borderColor: '#5C4A1E' }]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <GlassPanel variant="card" colors={['#292313', '#1B1D24']} style={[s.hudCard, { borderColor: '#5C4A1E' }]}>
               <View style={s.hudTitleRow}>
                 <Ionicons name="sparkles" size={15} color="#E2C275" />
                 <Text style={[s.hudTitle, { color: '#E2C275' }]}>New APK Available ({ANDROID_LATEST_VERSION})</Text>
@@ -795,17 +795,17 @@ export default function ScopeScreen() {
               <Text style={s.hudSub}>
                 Install the updated Android APK to unlock the Floating Scope HUD & Push-to-Talk voice dictation over other apps.
               </Text>
-              <TouchableOpacity
+              <GlassTouchable
                 onPress={() => Linking.openURL(ANDROID_LATEST_APK_URL)}
                 activeOpacity={0.85}
                 style={{ marginTop: 10 }}
               >
-                <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.hudBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <GlassPanel variant="accent" colors={['#FFEEB5', '#C4A836']} style={s.hudBtn}>
                   <Ionicons name="download-outline" size={17} color="#2A240A" style={{ marginRight: 7 }} />
                   <Text style={s.hudBtnText}>Download Updated APK</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </LinearGradient>
+                </GlassPanel>
+              </GlassTouchable>
+            </GlassPanel>
           </View>
         )}
 
@@ -822,36 +822,36 @@ export default function ScopeScreen() {
         {/* Action Buttons */}
         <View style={s.actionsWrap}>
           <View style={s.actionRow}>
-            <TouchableOpacity onPress={handleSaveDiagram} activeOpacity={0.85} disabled={savingDiagram} style={{ flex: 1.25 }}>
-              <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.primaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <GlassTouchable onPress={handleSaveDiagram} activeOpacity={0.85} disabled={savingDiagram} style={{ flex: 1.25 }}>
+              <GlassPanel variant="accent" colors={['#FFEEB5', '#C4A836']} style={s.primaryBtn}>
                 <Ionicons name="download-outline" size={19} color="#2A240A" style={{ marginRight: 7 }} />
                 <Text style={s.primaryBtnText}>
                   {savingDiagram ? 'Saving...' : 'Save Diagram'}
                 </Text>
-              </LinearGradient>
-            </TouchableOpacity>
+              </GlassPanel>
+            </GlassTouchable>
 
-            <TouchableOpacity onPress={handleExportDiagram} activeOpacity={0.8} disabled={exporting} style={{ flex: 0.85 }}>
-              <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <GlassTouchable onPress={handleExportDiagram} activeOpacity={0.8} disabled={exporting} style={{ flex: 0.85 }}>
+              <GlassPanel variant="button" colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn}>
                 <Ionicons name="share-outline" size={18} color="#E2C275" style={{ marginRight: 6 }} />
                 <Text style={s.secondaryBtnText}>
                   {exporting ? '...' : 'Share'}
                 </Text>
-              </LinearGradient>
-            </TouchableOpacity>
+              </GlassPanel>
+            </GlassTouchable>
           </View>
 
-          <TouchableOpacity
+          <GlassTouchable
             onPress={() => handleShareText('Exterior Scope Summary', totalCount > 0 ? formatAllElevationsText(elevations) : '')}
             activeOpacity={0.8}
           >
-            <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+            <GlassPanel variant="button" colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn}>
               <Ionicons name="copy-outline" size={17} color="#E2C275" style={{ marginRight: 8 }} />
               <Text style={s.secondaryBtnText}>
                 {Platform.OS === 'web' ? 'Copy All Elevations Text' : 'Share / Copy All Text'}
               </Text>
-            </LinearGradient>
-          </TouchableOpacity>
+            </GlassPanel>
+          </GlassTouchable>
         </View>
       </ScrollView>
 
@@ -873,7 +873,7 @@ export default function ScopeScreen() {
         <View style={s.modalBg}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
             <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-              <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.modalCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+              <GlassPanel variant="sheet" colors={['#2A2D35', '#181A1F']} style={s.modalCard}>
                 <View style={s.modalHeader}>
                   <View style={[s.elevPill, { backgroundColor: activeMeta.pillBg, borderColor: activeMeta.pillBorder }]}>
                     <Text style={[s.elevPillText, { color: activeMeta.accent }]}>{activeMeta.title}</Text>
@@ -892,7 +892,7 @@ export default function ScopeScreen() {
                   multiline
                   autoFocus
                   placeholder="e.g. 36 by 72 window screen times 2"
-                  placeholderTextColor="#555D6A"
+                  placeholderTextColor="#7C8696"
                   value={draftText}
                   onChangeText={setDraftText}
                 />
@@ -900,9 +900,9 @@ export default function ScopeScreen() {
                 {/* Quick-insert unit & multiplier chips */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipsRow} keyboardShouldPersistTaps="always">
                   {QUICK_CHIPS.map((chip) => (
-                    <TouchableOpacity key={chip} onPress={() => handleChipInsert(chip)} style={s.chipBtn} activeOpacity={0.75}>
+                    <GlassTouchable key={chip} onPress={() => handleChipInsert(chip)} style={s.chipBtn} activeOpacity={0.75}>
                       <Text style={s.chipText}>{chip}</Text>
-                    </TouchableOpacity>
+                    </GlassTouchable>
                   ))}
                 </ScrollView>
 
@@ -918,14 +918,14 @@ export default function ScopeScreen() {
                   </View>
                 )}
 
-                <TouchableOpacity onPress={handleSave} activeOpacity={0.85}>
-                  <LinearGradient colors={['#E5C87E', '#C4A836']} style={s.saveBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <GlassTouchable onPress={handleSave} activeOpacity={0.85}>
+                  <GlassPanel variant="accent" colors={['#E5C87E', '#C4A836']} style={s.saveBtn}>
                     <Text style={s.saveBtnText}>{editingItem ? 'Save Changes' : 'Add to ' + activeMeta.title}</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+                  </GlassPanel>
+                </GlassTouchable>
 
                 {editingItem && (
-                  <TouchableOpacity
+                  <GlassTouchable
                     onPress={() => {
                       removeScopeItem(activeElevation, editingItem.id);
                       closeEditor();
@@ -934,13 +934,13 @@ export default function ScopeScreen() {
                     activeOpacity={0.75}
                   >
                     <Text style={s.deleteBtnText}>Delete Item</Text>
-                  </TouchableOpacity>
+                  </GlassTouchable>
                 )}
 
-                <TouchableOpacity onPress={closeEditor} style={s.cancelBtn} activeOpacity={0.75}>
+                <GlassTouchable onPress={closeEditor} style={s.cancelBtn} activeOpacity={0.75}>
                   <Text style={s.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
-              </LinearGradient>
+                </GlassTouchable>
+              </GlassPanel>
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
@@ -949,13 +949,13 @@ export default function ScopeScreen() {
       {/* Printable Diagram Preview Modal */}
       <Modal visible={previewOpen} transparent animationType="fade" onRequestClose={() => setPreviewOpen(false)}>
         <View style={s.modalBg}>
-          <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.previewModalCard} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+          <GlassPanel variant="sheet" colors={['#2A2D35', '#181A1F']} style={s.previewModalCard}>
             <Text style={s.previewModalTitle}>Diagram Preview</Text>
             <View style={s.diagramFrame}>
               <PrintableDiagram elevations={elevations} compact />
             </View>
             <View style={[s.actionRow, { marginTop: 16 }]}>
-              <TouchableOpacity
+              <GlassTouchable
                 onPress={() => {
                   setPreviewOpen(false);
                   handleSaveDiagram();
@@ -963,11 +963,11 @@ export default function ScopeScreen() {
                 activeOpacity={0.85}
                 style={{ flex: 1.25 }}
               >
-                <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.saveBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <GlassPanel variant="accent" colors={['#FFEEB5', '#C4A836']} style={s.saveBtn}>
                   <Text style={s.saveBtnText}>Save Diagram</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-              <TouchableOpacity
+                </GlassPanel>
+              </GlassTouchable>
+              <GlassTouchable
                 onPress={() => {
                   setPreviewOpen(false);
                   handleExportDiagram();
@@ -975,15 +975,15 @@ export default function ScopeScreen() {
                 activeOpacity={0.8}
                 style={{ flex: 0.85 }}
               >
-                <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+                <GlassPanel variant="button" colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn}>
                   <Text style={s.secondaryBtnText}>Share</Text>
-                </LinearGradient>
-              </TouchableOpacity>
+                </GlassPanel>
+              </GlassTouchable>
             </View>
-            <TouchableOpacity onPress={() => setPreviewOpen(false)} style={s.cancelBtn} activeOpacity={0.75}>
+            <GlassTouchable onPress={() => setPreviewOpen(false)} style={s.cancelBtn} activeOpacity={0.75}>
               <Text style={s.cancelBtnText}>Close</Text>
-            </TouchableOpacity>
-          </LinearGradient>
+            </GlassTouchable>
+          </GlassPanel>
         </View>
       </Modal>
     </SafeAreaView>
