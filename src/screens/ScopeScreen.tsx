@@ -22,6 +22,7 @@ import {
 import { parseDamageSpeech, formatDamageUtterance } from '../logic/scopeParser';
 import { ScopeOverlay } from '../../modules/scope-overlay';
 import { ANDROID_LATEST_APK_URL, ANDROID_LATEST_VERSION } from '../config/release';
+import { useAbout } from '../components/AboutSheet';
 
 interface ElevationMeta {
   id: ElevationId;
@@ -41,17 +42,31 @@ const ELEVATIONS: ElevationMeta[] = [
 const QUICK_CHIPS = ['SQFT', 'LF', 'FT', 'SQ', 'x2', 'x3', 'x4'];
 const SAF_DIR_STORAGE_KEY = 'seeker-scope-save-dir-uri';
 
-async function savePngToDevicePhotos(uri: string): Promise<'saved' | 'cancelled'> {
+type PhotoSaveResult = 'saved' | 'cancelled' | 'denied';
+
+function promptForPhotoAccess() {
+  Alert.alert(
+    'Photo Access Needed',
+    'Allow Seeker Companion to add images so exported scope diagrams can be saved to your photo library. Existing photos are not read.',
+    [
+      { text: 'Not Now', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => { void Linking.openSettings(); } },
+    ]
+  );
+}
+
+async function savePngToDevicePhotos(uri: string): Promise<PhotoSaveResult> {
   // 1. Prefer native ExpoMediaLibrary when compiled into the binary (iOS & future Android builds)
-  const mediaLib = requireOptionalNativeModule<any>('ExpoMediaLibrary');
+  const mediaLib = requireOptionalNativeModule<{
+    requestPermissionsAsync: (writeOnly?: boolean, granular?: string[]) => Promise<{ granted?: boolean }>;
+    saveToLibraryAsync: (localUri: string) => Promise<void>;
+  }>('ExpoMediaLibrary');
   if (mediaLib?.requestPermissionsAsync && mediaLib?.saveToLibraryAsync) {
     const perm =
       Platform.OS === 'android'
         ? await mediaLib.requestPermissionsAsync(true, ['photo'])
         : await mediaLib.requestPermissionsAsync(true);
-    if (!perm?.granted) {
-      throw new Error('Photo library permission is required to save diagrams.');
-    }
+    if (!perm?.granted) return 'denied';
     await mediaLib.saveToLibraryAsync(uri);
     return 'saved';
   }
@@ -207,15 +222,15 @@ function PrintableDiagram({
 }
 
 // High-res HTML5 Canvas PNG export for Web (2000x2400 matching DiagramExporter.kt)
-function downloadWebDiagramPng(elevations: ScopeElevations) {
-  if (typeof document === 'undefined') return;
+function downloadWebDiagramPng(elevations: ScopeElevations): boolean {
+  if (typeof document === 'undefined') return false;
   const W = 2000;
   const H = 2400;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return false;
 
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, W, H);
@@ -328,6 +343,7 @@ function downloadWebDiagramPng(elevations: ScopeElevations) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+  return true;
 }
 
 export default function ScopeScreen() {
@@ -338,6 +354,7 @@ export default function ScopeScreen() {
   const clearAllScope = useAppStore((s) => s.clearAllScope);
   const replaceScopeElevations = useAppStore((s) => s.replaceScopeElevations);
 
+  const openAbout = useAbout();
   const elevations = rawElevations || emptyScopeElevations();
   const overlaySupported = ScopeOverlay.isAvailable();
 
@@ -357,6 +374,10 @@ export default function ScopeScreen() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipNextNativePush = useRef(false);
   const hasHydratedNative = useRef(false);
+
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
 
   // Sync from Android native Floating HUD into Zustand on mount, live events, and resume
   useEffect(() => {
@@ -584,19 +605,24 @@ export default function ScopeScreen() {
     setSavingDiagram(true);
     try {
       if (Platform.OS === 'web') {
-        downloadWebDiagramPng(elevations);
-        showToast('✓ Diagram PNG saved');
+        if (!downloadWebDiagramPng(elevations)) {
+          Alert.alert('Save Error', 'Could not create the diagram image in this browser.');
+          return;
+        }
+        showToast('Diagram PNG saved');
         return;
       }
-      if (diagramShotRef.current?.capture) {
-        const uri = await diagramShotRef.current.capture();
-        const result = await savePngToDevicePhotos(uri);
-        if (result === 'saved') {
-          showToast('✓ Diagram saved to Photos!');
-        }
+      const uri = await diagramShotRef.current?.capture?.();
+      if (!uri) {
+        Alert.alert('Save Error', 'Could not create the diagram image. Try again.');
+        return;
       }
-    } catch (e: any) {
-      Alert.alert('Save Error', e?.message || 'Failed to save diagram.');
+      const result = await savePngToDevicePhotos(uri);
+      if (result === 'saved') showToast('Diagram saved to Photos');
+      else if (result === 'denied') promptForPhotoAccess();
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Failed to save diagram.';
+      Alert.alert('Save Error', message);
     } finally {
       setSavingDiagram(false);
     }
@@ -607,20 +633,31 @@ export default function ScopeScreen() {
     setExporting(true);
     try {
       if (Platform.OS === 'web') {
-        downloadWebDiagramPng(elevations);
-        showToast('✓ Diagram PNG downloaded');
+        if (!downloadWebDiagramPng(elevations)) {
+          Alert.alert('Share Error', 'Could not create the diagram image in this browser.');
+          return;
+        }
+        showToast('Diagram PNG downloaded');
         return;
       }
-      if (diagramShotRef.current?.capture) {
-        const uri = await diagramShotRef.current.capture();
-        await Sharing.shareAsync(uri, {
-          UTI: 'public.png',
-          mimeType: 'image/png',
-          dialogTitle: 'Share Exterior Scope Sheet',
-        });
+      const available = await Sharing.isAvailableAsync();
+      if (!available) {
+        Alert.alert('Sharing Unavailable', 'Sharing is not available on this device.');
+        return;
       }
-    } catch (e: any) {
-      Alert.alert('Share Error', e?.message || 'Failed to share diagram.');
+      const uri = await diagramShotRef.current?.capture?.();
+      if (!uri) {
+        Alert.alert('Share Error', 'Could not create the diagram image. Try again.');
+        return;
+      }
+      await Sharing.shareAsync(uri, {
+        UTI: 'public.png',
+        mimeType: 'image/png',
+        dialogTitle: 'Share Exterior Scope Sheet',
+      });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Failed to share diagram.';
+      Alert.alert('Share Error', message);
     } finally {
       setExporting(false);
     }
@@ -644,6 +681,9 @@ export default function ScopeScreen() {
                   onPress={() => handleShareText(`${meta.title} Elevation`, formatElevationText(items))}
                   style={s.miniIconBtn}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy ${meta.title} elevation`}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <Ionicons name="copy-outline" size={14} color="#8E9BAE" />
                 </TouchableOpacity>
@@ -652,6 +692,9 @@ export default function ScopeScreen() {
                 onPress={() => openAdd(meta.id)}
                 style={[s.miniAddBtn, { borderColor: meta.pillBorder, backgroundColor: meta.pillBg }]}
                 activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={`Add damage to ${meta.title}`}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Ionicons name="add" size={16} color={meta.accent} />
               </TouchableOpacity>
@@ -660,9 +703,15 @@ export default function ScopeScreen() {
 
           {/* Items or Empty Tap Target */}
           {items.length === 0 ? (
-            <TouchableOpacity style={s.quadEmpty} onPress={() => openAdd(meta.id)} activeOpacity={0.7}>
-              <Ionicons name="add-circle-outline" size={20} color="#3A404D" />
-              <Text style={s.quadEmptyText}>Tap to add</Text>
+            <TouchableOpacity
+              style={s.quadEmpty}
+              onPress={() => openAdd(meta.id)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Add damage to ${meta.title}. Nothing recorded yet.`}
+            >
+              <Ionicons name="add-circle-outline" size={20} color="#8E9BAE" />
+              <Text style={s.quadEmptyText} maxFontSizeMultiplier={1.4}>Tap to add</Text>
             </TouchableOpacity>
           ) : (
             <View style={s.quadList}>
@@ -673,10 +722,12 @@ export default function ScopeScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => removeScopeItem(meta.id, item.id)}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     style={{ marginLeft: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item.text}`}
                   >
-                    <Ionicons name="close-circle" size={16} color="#5E6878" />
+                    <Ionicons name="close-circle" size={16} color="#8E9BAE" />
                   </TouchableOpacity>
                 </View>
               ))}
@@ -691,7 +742,7 @@ export default function ScopeScreen() {
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => setPreviewOpen(true)} activeOpacity={0.75}>
+        <TouchableOpacity onPress={() => setPreviewOpen(true)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel="Preview diagram">
           <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.headerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
             <Ionicons name="image-outline" size={19} color="#E2C275" />
           </LinearGradient>
@@ -699,7 +750,16 @@ export default function ScopeScreen() {
 
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={s.headerLabel}>EXTERIOR · {totalCount} {totalCount === 1 ? 'ITEM' : 'ITEMS'}</Text>
-          <Text style={s.headerTitle}>Scope Sheet</Text>
+          <Text style={s.headerTitle} accessibilityRole="header">Scope Sheet</Text>
+          <TouchableOpacity
+            onPress={openAbout}
+            accessibilityRole="button"
+            accessibilityLabel="Privacy, support, and erase local data"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ marginTop: 2 }}
+          >
+            <Text style={s.privacyLink} maxFontSizeMultiplier={1.4}>Privacy & data</Text>
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity
@@ -718,15 +778,17 @@ export default function ScopeScreen() {
             );
           }}
           activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Clear scope sheet"
         >
           <LinearGradient colors={['#2A1A1A', '#1D2027']} style={s.headerBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
-            <Ionicons name="trash-outline" size={18} color={totalCount > 0 ? '#F87171' : '#555D6A'} />
+            <Ionicons name="trash-outline" size={18} color={totalCount > 0 ? '#F87171' : '#8E9BAE'} />
           </LinearGradient>
         </TouchableOpacity>
       </View>
 
       {statusToast && (
-        <View style={s.toastBar}>
+        <View style={s.toastBar} accessibilityLiveRegion="polite">
           <Text style={s.toastText}>{statusToast}</Text>
         </View>
       )}
@@ -822,7 +884,15 @@ export default function ScopeScreen() {
         {/* Action Buttons */}
         <View style={s.actionsWrap}>
           <View style={s.actionRow}>
-            <TouchableOpacity onPress={handleSaveDiagram} activeOpacity={0.85} disabled={savingDiagram} style={{ flex: 1.25 }}>
+            <TouchableOpacity
+              onPress={() => { void handleSaveDiagram(); }}
+              activeOpacity={0.85}
+              disabled={savingDiagram}
+              style={{ flex: 1.25 }}
+              accessibilityRole="button"
+              accessibilityLabel="Save diagram to photos"
+              accessibilityState={{ busy: savingDiagram, disabled: savingDiagram }}
+            >
               <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.primaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
                 <Ionicons name="download-outline" size={19} color="#2A240A" style={{ marginRight: 7 }} />
                 <Text style={s.primaryBtnText}>
@@ -831,7 +901,15 @@ export default function ScopeScreen() {
               </LinearGradient>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={handleExportDiagram} activeOpacity={0.8} disabled={exporting} style={{ flex: 0.85 }}>
+            <TouchableOpacity
+              onPress={() => { void handleExportDiagram(); }}
+              activeOpacity={0.8}
+              disabled={exporting}
+              style={{ flex: 0.85 }}
+              accessibilityRole="button"
+              accessibilityLabel="Share diagram"
+              accessibilityState={{ busy: exporting, disabled: exporting }}
+            >
               <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
                 <Ionicons name="share-outline" size={18} color="#E2C275" style={{ marginRight: 6 }} />
                 <Text style={s.secondaryBtnText}>
@@ -844,6 +922,8 @@ export default function ScopeScreen() {
           <TouchableOpacity
             onPress={() => handleShareText('Exterior Scope Summary', totalCount > 0 ? formatAllElevationsText(elevations) : '')}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Share all elevation text"
           >
             <LinearGradient colors={['#2A2E35', '#1D2027']} style={s.secondaryBtn} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
               <Ionicons name="copy-outline" size={17} color="#E2C275" style={{ marginRight: 8 }} />
@@ -892,7 +972,8 @@ export default function ScopeScreen() {
                   multiline
                   autoFocus
                   placeholder="e.g. 36 by 72 window screen times 2"
-                  placeholderTextColor="#555D6A"
+                  placeholderTextColor="#8E9BAE"
+                  accessibilityLabel="Damage note"
                   value={draftText}
                   onChangeText={setDraftText}
                 />
@@ -1026,6 +1107,7 @@ const s = StyleSheet.create({
   },
   headerLabel: { color: '#8E9BAE', fontSize: 11, fontWeight: '700', letterSpacing: 1.4, marginBottom: 2 },
   headerTitle: { color: '#FFFFFF', fontSize: 23, fontWeight: '800', letterSpacing: -0.4 },
+  privacyLink: { color: '#E2C275', fontSize: 12, fontWeight: '700', marginTop: 2 },
 
   toastBar: {
     marginHorizontal: 18,
@@ -1141,7 +1223,7 @@ const s = StyleSheet.create({
     paddingVertical: 32,
     gap: 6,
   },
-  quadEmptyText: { color: '#555D6A', fontSize: 12, fontWeight: '600' },
+  quadEmptyText: { color: '#A0ADC0', fontSize: 13, fontWeight: '600' },
 
   quadList: { gap: 6 },
   damageRow: {

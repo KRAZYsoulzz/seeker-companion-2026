@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, TextInput,
+  View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator,
   StyleSheet, Modal, Platform, KeyboardAvoidingView, Alert, AppState, Keyboard, Linking
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import * as Updates from 'expo-updates';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,7 +12,9 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useAppStore, todayStr } from '../logic/store';
 import { services, addons } from '../data/services';
 import { isTimeBilled, priceByTime } from '../logic/pricing';
+import { csvEscape } from '../logic/csv';
 import TarpModal from '../components/TarpModal';
+import { PrivacyDataButton } from '../components/AboutSheet';
 import { ScopeOverlay } from '../../modules/scope-overlay';
 import { ANDROID_LATEST_APK_URL, ANDROID_LATEST_VERSION } from '../config/release';
 
@@ -26,11 +27,6 @@ function confirmAction(title: string, message: string, onConfirm: () => void) {
       { text: 'Delete', style: 'destructive', onPress: onConfirm },
     ]);
   }
-}
-
-function csvEscape(val: string | number): string {
-  const str = String(val ?? '').replace(/\r?\n/g, ' ');
-  return `"${str.replace(/"/g, '""')}"`;
 }
 
 // ─── Service Card ───
@@ -116,18 +112,36 @@ function ServiceCard({ item }: { item: any }) {
           <Text style={s.perUnitText}>${item.price.toFixed(2)} ea</Text>
           <View style={{ flex: 1 }} />
           {timeBilled && (
-            <TouchableOpacity onPress={() => { setDraftHours(String(item._engTime?.h ?? 1)); setDraftMinutes(String(item._engTime?.m ?? 0)); setTimeOpen(true); }} style={s.actionBtn}>
+            <TouchableOpacity
+              onPress={() => { setDraftHours(String(item._engTime?.h ?? 1)); setDraftMinutes(String(item._engTime?.m ?? 0)); setTimeOpen(true); }}
+              style={s.actionBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit time for ${item.name}`}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            >
               <LinearGradient colors={['#1B2A3A','#17191E']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
                 <Ionicons name="time-outline" size={16} color="#60A5FA" />
               </LinearGradient>
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={() => { setAddingCustom(false); setAddonModalView('list'); }} style={[s.actionBtn, timeBilled && { marginLeft: 8 }]}>
+          <TouchableOpacity
+            onPress={() => { setAddingCustom(false); setAddonModalView('list'); }}
+            style={[s.actionBtn, timeBilled && { marginLeft: 8 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Add-ons for ${item.name}`}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
             <LinearGradient colors={['#1B3A2A','#17191E']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
               <Ionicons name="add" size={18} color="#4ADE80" />
             </LinearGradient>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => { setDraftNote(item.notes || ''); setNotesOpen(true); }} style={[s.actionBtn, { marginLeft: 8 }]}>
+          <TouchableOpacity
+            onPress={() => { setDraftNote(item.notes || ''); setNotesOpen(true); }}
+            style={[s.actionBtn, { marginLeft: 8 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Notes for ${item.name}`}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
             <LinearGradient colors={['#17191E','#22262D']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
               <Ionicons name="create-outline" size={16} color="#8E9BAE" />
             </LinearGradient>
@@ -135,6 +149,9 @@ function ServiceCard({ item }: { item: any }) {
           <TouchableOpacity
             onPress={() => confirmAction('Delete Service', `Remove "${item.name}" from this ticket?`, () => removeService(item.id))}
             style={[s.actionBtn, { marginLeft: 8 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${item.name}`}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           >
             <LinearGradient colors={['#2A1515','#17191E']} style={s.actionBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
               <Ionicons name="trash-outline" size={16} color="#F87171" />
@@ -151,6 +168,8 @@ function ServiceCard({ item }: { item: any }) {
                 style={s.addonTag}
                 activeOpacity={0.7}
                 onPress={() => removeAddonAt(idx)}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove add-on ${a.name}`}
               >
                 <Text style={s.addonTagText}>
                   {a.name} {a.qty > 1 ? `(x${a.qty}) ` : ''}+${(a.price * (a.qty || 1)).toFixed(2)}
@@ -171,9 +190,9 @@ function ServiceCard({ item }: { item: any }) {
               <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
                 <Text style={s.miniModalTitle}>{item.name} — Time</Text>
                 <Text style={s.inputLabel}>HOURS</Text>
-                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftHours} onChangeText={setDraftHours} placeholder="1" placeholderTextColor="#555D6A" />
+                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftHours} onChangeText={setDraftHours} placeholder="1" placeholderTextColor="#8E9BAE" />
                 <Text style={s.inputLabel}>MINUTES</Text>
-                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftMinutes} onChangeText={setDraftMinutes} placeholder="0" placeholderTextColor="#555D6A" />
+                <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftMinutes} onChangeText={setDraftMinutes} placeholder="0" placeholderTextColor="#8E9BAE" />
                 <Text style={s.timePreview}>Calculated: ${previewPrice.toFixed(2)}</Text>
                 <Text style={s.timePreviewSub}>First 60 min = $100, then $25 per 15 min</Text>
                 <TouchableOpacity onPress={() => { Keyboard.dismiss(); saveTime(); }}>
@@ -197,7 +216,7 @@ function ServiceCard({ item }: { item: any }) {
             <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
                 <Text style={s.miniModalTitle}>Notes</Text>
-                <TextInput style={s.noteInput} multiline placeholder="Add notes..." placeholderTextColor="#555D6A" value={draftNote} onChangeText={setDraftNote} />
+                <TextInput style={s.noteInput} multiline placeholder="Add notes..." placeholderTextColor="#8E9BAE" value={draftNote} onChangeText={setDraftNote} />
                 <TouchableOpacity onPress={() => { Keyboard.dismiss(); updateServiceNotes(item.id, draftNote); setNotesOpen(false); }}>
                   <LinearGradient colors={['#E5C87E','#C4A836']} style={s.miniModalBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
                     <Text style={s.miniModalBtnText}>Save</Text>
@@ -229,7 +248,7 @@ function ServiceCard({ item }: { item: any }) {
                           <TouchableOpacity style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} onPress={() => toggleAddon(addon)} activeOpacity={0.7}>
                             <Text style={[s.addonName, isSelected && { color: '#4ADE80' }]}>{addon.name}</Text>
                             <Text style={s.addonPrice}>+${addon.price.toFixed(2)}</Text>
-                            <Ionicons name={isSelected ? 'checkmark-circle' : 'add-circle-outline'} size={22} color={isSelected ? '#4ADE80' : '#555D6A'} style={{ marginLeft: 10 }} />
+                            <Ionicons name={isSelected ? 'checkmark-circle' : 'add-circle-outline'} size={22} color={isSelected ? '#4ADE80' : '#8E9BAE'} style={{ marginLeft: 10 }} />
                           </TouchableOpacity>
                           {isCustom && (
                             <TouchableOpacity
@@ -262,8 +281,8 @@ function ServiceCard({ item }: { item: any }) {
                     </>
                   ) : (
                     <View style={{ marginTop: 12, padding: 16, backgroundColor: '#17191E', borderRadius: 14, borderWidth: 1, borderColor: '#3A404D' }}>
-                      <TextInput style={[s.textInput, { marginBottom: 12, padding: 12, fontSize: 15 }]} placeholder="Add-on Name" placeholderTextColor="#555D6A" value={draftAddonName} onChangeText={setDraftAddonName} />
-                      <TextInput style={[s.textInput, { marginBottom: 16, padding: 12, fontSize: 15 }]} placeholder="Price" placeholderTextColor="#555D6A" keyboardType="decimal-pad" value={draftAddonPrice} onChangeText={setDraftAddonPrice} />
+                      <TextInput style={[s.textInput, { marginBottom: 12, padding: 12, fontSize: 15 }]} placeholder="Add-on Name" placeholderTextColor="#8E9BAE" value={draftAddonName} onChangeText={setDraftAddonName} />
+                      <TextInput style={[s.textInput, { marginBottom: 16, padding: 12, fontSize: 15 }]} placeholder="Price" placeholderTextColor="#8E9BAE" keyboardType="decimal-pad" value={draftAddonPrice} onChangeText={setDraftAddonPrice} />
                       
                       <TouchableOpacity onPress={() => setSaveAddonToList(!saveAddonToList)} style={[s.toggleRow, { marginBottom: 16 }]} activeOpacity={0.7}>
                         <View style={[s.toggleBox, saveAddonToList && s.toggleBoxActive]}>
@@ -318,7 +337,7 @@ function ServiceCard({ item }: { item: any }) {
                 <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
                   <Text style={s.miniModalTitle}>{draftAddonToQty?.name} — Quantity</Text>
                   <Text style={s.inputLabel}>QUANTITY</Text>
-                  <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftAddonQty} onChangeText={setDraftAddonQty} placeholder="Number of structures" placeholderTextColor="#555D6A" />
+                  <TextInput style={s.textInput} keyboardType="number-pad" returnKeyType="done" value={draftAddonQty} onChangeText={setDraftAddonQty} placeholder="Number of structures" placeholderTextColor="#8E9BAE" />
                   <TouchableOpacity onPress={() => {
                     const q = parseInt(draftAddonQty);
                     if (!draftAddonToQty || isNaN(q) || q <= 0) {
@@ -393,6 +412,8 @@ function ExpandingFab({ onOption }: { onOption: (v: string) => void }) {
                 key={opt.key}
                 activeOpacity={0.85}
                 onPress={() => { setOpen(false); onOption(opt.key); }}
+                accessibilityRole="button"
+                accessibilityLabel={opt.label}
               >
                 <LinearGradient colors={opt.colors} style={s.fabOptionInner} start={{x:0,y:0}} end={{x:0,y:1}}>
                   <Ionicons name={opt.icon as any} size={18} color={opt.textColor} style={{ marginRight: 10 }} />
@@ -404,7 +425,14 @@ function ExpandingFab({ onOption }: { onOption: (v: string) => void }) {
         )}
 
         {/* Main FAB */}
-        <TouchableOpacity style={s.fabWrap} onPress={() => setOpen(!open)} activeOpacity={0.85}>
+        <TouchableOpacity
+          style={s.fabWrap}
+          onPress={() => setOpen(!open)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={open ? 'Close add menu' : 'Add to ticket'}
+          accessibilityState={{ expanded: open }}
+        >
           <LinearGradient colors={open ? ['#555D6A','#3A404D'] : ['#E5C87E','#C4A836']} style={s.fabInner} start={{x:0,y:0}} end={{x:0,y:1}}>
             <Ionicons name={open ? 'close' : 'add'} size={28} color={open ? '#FFF' : '#2A240A'} />
           </LinearGradient>
@@ -436,34 +464,13 @@ export default function TicketScreen() {
   const [draftOdoStart, setDraftOdoStart] = useState('');
   const [draftOdoEnd, setDraftOdoEnd] = useState('');
   const [apkBannerDismissed, setApkBannerDismissed] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const showApkBanner =
     Platform.OS === 'android' &&
     !ScopeOverlay.isAvailable() &&
     !!ANDROID_LATEST_APK_URL &&
     !apkBannerDismissed;
-  const otaTapCount = useRef(0);
-  const otaTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleVersionTap = async () => {
-    otaTapCount.current += 1;
-    if (otaTapTimer.current) clearTimeout(otaTapTimer.current);
-    otaTapTimer.current = setTimeout(() => { otaTapCount.current = 0; }, 2500);
-    if (otaTapCount.current < 5) return;
-    otaTapCount.current = 0;
-    try {
-      const u = await Updates.checkForUpdateAsync();
-      if (u.isAvailable) {
-        Alert.alert('Update Available', 'Downloading update...', [{ text: 'OK' }]);
-        await Updates.fetchUpdateAsync();
-        Alert.alert('Update Applied', 'Update applied! Restarting...', [{ text: 'OK' }]);
-        await Updates.reloadAsync();
-      } else {
-        Alert.alert('Up to Date', 'Already on the latest version.\nID: ' + (Updates.updateId || 'Base Build'), [{ text: 'OK' }]);
-      }
-    } catch (e: any) {
-      Alert.alert('Update Check Failed', e.message || 'Unable to check for updates.', [{ text: 'OK' }]);
-    }
-  };
 
   // Auto-advance to new day if app stayed open in background past midnight
   useEffect(() => {
@@ -496,21 +503,35 @@ export default function TicketScreen() {
   const viewShotRef = useRef<ViewShot>(null);
 
   const handleShare = async () => {
+    if (sharing) return;
     if (Platform.OS === 'web') {
-      Alert.alert('Mobile Only', 'Image sharing is available on the iOS & Android app. Use Export CSV Report on web.');
+      Alert.alert('Mobile Only', 'Image sharing is available on the iOS and Android app. Use Export CSV Report on web.');
       return;
     }
+    setSharing(true);
     try {
-      if (viewShotRef.current?.capture) {
-        const uri = await viewShotRef.current.capture();
-        await Sharing.shareAsync(uri, { UTI: 'public.jpeg', mimeType: 'image/jpeg', dialogTitle: 'Share Daily Report' });
+      const available = await Sharing.isAvailableAsync();
+      if (!available) {
+        Alert.alert('Sharing Unavailable', 'Sharing is not available on this device.');
+        return;
       }
-    } catch (e) {
-      console.log('Error sharing:', e);
+      const uri = await viewShotRef.current?.capture?.();
+      if (!uri) {
+        Alert.alert('Share Error', 'Could not create the report image. Try again.');
+        return;
+      }
+      await Sharing.shareAsync(uri, { UTI: 'public.jpeg', mimeType: 'image/jpeg', dialogTitle: 'Share Daily Report' });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not share the report.';
+      Alert.alert('Share Error', message);
+    } finally {
+      setSharing(false);
     }
   };
 
   const handleExportCSV = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
       let csv = `Seeker Companion Daily Report\n`;
       csv += `Date,${csvEscape(currentDate)}\n\n`;
@@ -558,9 +579,11 @@ export default function TicketScreen() {
         dialogTitle: `Export Daily Report ${currentDate}`,
         UTI: 'public.comma-separated-values-text'
       });
-    } catch (err: any) {
-      console.error(err);
-      Alert.alert("Export Error", err.message || "Failed to export report.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to export report.';
+      Alert.alert('Export Error', message);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -612,7 +635,13 @@ export default function TicketScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                 <Ionicons name="sparkles" size={15} color="#E2C275" style={{ marginRight: 7 }} />
                 <Text style={s.apkBannerTitle}>New Android Update ({ANDROID_LATEST_VERSION})</Text>
-                <TouchableOpacity onPress={() => setApkBannerDismissed(true)} style={{ marginLeft: 'auto', padding: 2 }}>
+                <TouchableOpacity
+                  onPress={() => setApkBannerDismissed(true)}
+                  style={{ marginLeft: 'auto', padding: 2 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss Android update banner"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
                   <Ionicons name="close" size={16} color="#8E9BAE" />
                 </TouchableOpacity>
               </View>
@@ -636,11 +665,11 @@ export default function TicketScreen() {
         <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 0.9 }} style={{ backgroundColor: '#13151A', paddingBottom: 20 }}>
       {/* Header with Date Nav */}
       <View style={s.header}>
-        <View style={{ width: 38 }} />
+        <PrivacyDataButton />
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={s.headerLabel}>{isToday ? "Today's Earnings" : 'Viewing'}</Text>
+          <Text style={s.headerLabel} accessibilityRole="header">{isToday ? "Today's Earnings" : 'Viewing'}</Text>
           <View style={s.dateNav}>
-            <TouchableOpacity onPress={goToPrevDay} activeOpacity={0.7}>
+            <TouchableOpacity onPress={goToPrevDay} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Previous day" hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
               <LinearGradient colors={['#2B2F38','#1D2027']} style={s.dateArrow} start={{x:0,y:0}} end={{x:0,y:1}}>
                 <Ionicons name="chevron-back" size={18} color="#E2C275" />
               </LinearGradient>
@@ -650,6 +679,9 @@ export default function TicketScreen() {
               disabled={isToday}
               onPress={() => setCurrentDate(realToday)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={isToday ? 'Today' : 'Jump to today'}
+              accessibilityState={{ disabled: isToday }}
             >
               <Text style={s.headerDate}>
                 {new Date(currentDate + 'T12:00:00').toLocaleDateString(undefined, { month: '2-digit', day: '2-digit', year: '2-digit' })}
@@ -663,16 +695,23 @@ export default function TicketScreen() {
                 </View>
               )}
             </TouchableOpacity>
-            <TouchableOpacity onPress={goToNextDay} activeOpacity={0.7}>
+            <TouchableOpacity onPress={goToNextDay} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Next day" hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
               <LinearGradient colors={['#2B2F38','#1D2027']} style={s.dateArrow} start={{x:0,y:0}} end={{x:0,y:1}}>
                 <Ionicons name="chevron-forward" size={18} color="#E2C275" />
               </LinearGradient>
             </TouchableOpacity>
           </View>
         </View>
-        <TouchableOpacity onPress={handleShare} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => { void handleShare(); }}
+          activeOpacity={0.7}
+          disabled={sharing}
+          accessibilityRole="button"
+          accessibilityLabel="Share daily report"
+          accessibilityState={{ busy: sharing, disabled: sharing }}
+        >
           <LinearGradient colors={['#2B2F38','#1D2027']} style={s.dateArrow} start={{x:0,y:0}} end={{x:0,y:1}}>
-            <Ionicons name="share-outline" size={18} color="#E2C275" />
+            {sharing ? <ActivityIndicator color="#E2C275" size="small" /> : <Ionicons name="share-outline" size={18} color="#E2C275" />}
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -689,6 +728,16 @@ export default function TicketScreen() {
             </View>
           </LinearGradient>
         </View>
+
+        {ticketItems.length === 0 && expenses.length === 0 && (
+          <View style={s.emptyState} accessibilityRole="text">
+            <Ionicons name="document-text-outline" size={36} color="#8E9BAE" />
+            <Text style={s.emptyTitle} maxFontSizeMultiplier={1.6}>No activity for this day</Text>
+            <Text style={s.emptyBody} maxFontSizeMultiplier={1.8}>
+              Tap the gold + button to add a service, tarp, custom line, or expense.
+            </Text>
+          </View>
+        )}
 
         {/* Services */}
         {ticketItems.length > 0 && (
@@ -708,7 +757,12 @@ export default function TicketScreen() {
                   <Text style={[s.expenseName, { flex: 1, marginRight: 12 }]} numberOfLines={2}>{exp.name}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <Text style={s.expenseAmount}>-${exp.amount.toFixed(2)}</Text>
-                    <TouchableOpacity onPress={() => confirmAction('Delete Expense', `Remove "${exp.name}" ($${exp.amount.toFixed(2)})?`, () => removeExpense(exp.id))}>
+                    <TouchableOpacity
+                      onPress={() => confirmAction('Delete Expense', `Remove "${exp.name}" ($${exp.amount.toFixed(2)})?`, () => removeExpense(exp.id))}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete expense ${exp.name}`}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
                       <Ionicons name="close-circle" size={20} color="#F87171" />
                     </TouchableOpacity>
                   </View>
@@ -727,7 +781,11 @@ export default function TicketScreen() {
             <View style={s.scRow}><Text style={s.scLabel}>Add-ons</Text><Text style={s.scValue}>{totalAddons}</Text></View>
             <View style={s.scRow}>
               <Text style={s.scLabel}>Miles Driven</Text>
-              <TouchableOpacity onPress={() => { setDraftOdoStart(odoStart > 0 ? String(odoStart) : ''); setDraftOdoEnd(odoEnd > 0 ? String(odoEnd) : ''); setMilesModalOpen(true); }}>
+              <TouchableOpacity
+                onPress={() => { setDraftOdoStart(odoStart > 0 ? String(odoStart) : ''); setDraftOdoEnd(odoEnd > 0 ? String(odoEnd) : ''); setMilesModalOpen(true); }}
+                accessibilityRole="button"
+                accessibilityLabel="Edit miles"
+              >
                 <LinearGradient colors={['#17191E','#22262D']} style={s.editMilesBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
                   <Text style={s.editMilesText}>Edit Miles</Text>
                 </LinearGradient>
@@ -742,22 +800,24 @@ export default function TicketScreen() {
 
       {/* Export Report Section */}
       <View style={{ paddingHorizontal: 24, paddingBottom: 24 }}>
-        <TouchableOpacity onPress={handleExportCSV} activeOpacity={0.85} style={{ marginBottom: 20 }}>
+        <TouchableOpacity
+          onPress={() => { void handleExportCSV(); }}
+          activeOpacity={0.85}
+          style={{ marginBottom: 20 }}
+          disabled={exporting}
+          accessibilityRole="button"
+          accessibilityLabel="Export CSV report"
+          accessibilityState={{ busy: exporting, disabled: exporting }}
+        >
           <LinearGradient colors={['#FFEEB5', '#C4A836']} style={s.exportBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
-            <Ionicons name="document-text-outline" size={20} color="#2A240A" style={{ marginRight: 8 }} />
-            <Text style={s.exportBtnText}>Export CSV Report</Text>
+            {exporting ? (
+              <ActivityIndicator color="#2A240A" style={{ marginRight: 8 }} />
+            ) : (
+              <Ionicons name="document-text-outline" size={20} color="#2A240A" style={{ marginRight: 8 }} />
+            )}
+            <Text style={s.exportBtnText} maxFontSizeMultiplier={1.4}>{exporting ? 'Exporting…' : 'Export CSV Report'}</Text>
           </LinearGradient>
         </TouchableOpacity>
-
-        {Platform.OS !== 'web' && (
-          <TouchableOpacity
-            style={s.otaFooter}
-            activeOpacity={0.8}
-            onPress={handleVersionTap}
-          >
-            <Text style={s.otaFooterText}>Seeker Companion · v1.2.0</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       </ScrollView>
@@ -766,7 +826,7 @@ export default function TicketScreen() {
       <ExpandingFab onOption={openModal} />
 
       {/* ── Tarp Modal (separate) ── */}
-      <Modal visible={modalVisible && modalView === 'tarp'} animationType="slide" transparent presentationStyle="overFullScreen">
+      <Modal visible={modalVisible && modalView === 'tarp'} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={closeModal}>
         <View style={s.modalOverlay}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '100%', flexShrink: 1, maxHeight: '100%' }}>
             <LinearGradient colors={['#2A2D35', '#181A1F']} style={s.modalSheet} start={{x:0,y:0}} end={{x:0,y:1}}>
@@ -793,7 +853,14 @@ export default function TicketScreen() {
                   return (
                     <View key={`${svc.name}-${idx}`} style={s.svcOuter}>
                       <LinearGradient colors={['#252930', '#1D2027']} style={s.svcInner} start={{x:0,y:0}} end={{x:0,y:1}}>
-                        <TouchableOpacity onPress={() => toggleFavorite(svc.name)} style={s.starBtn} activeOpacity={0.6}>
+                        <TouchableOpacity
+                          onPress={() => toggleFavorite(svc.name)}
+                          style={s.starBtn}
+                          activeOpacity={0.6}
+                          accessibilityRole="button"
+                          accessibilityLabel={isFav ? `Remove ${svc.name} from favorites` : `Favorite ${svc.name}`}
+                          accessibilityState={{ selected: isFav }}
+                        >
                           <Ionicons name={isFav ? 'star' : 'star-outline'} size={20} color={isFav ? '#E2C275' : '#3A404D'} />
                         </TouchableOpacity>
                         <TouchableOpacity style={{ flex: 1, marginRight: 10 }} onPress={() => { addService(svc.name, svc.price); closeModal(); }} activeOpacity={0.7}>
@@ -826,9 +893,9 @@ export default function TicketScreen() {
                   <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 40, paddingTop: 28 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                     <Text style={s.sheetTitle}>Custom Service</Text>
                     <Text style={s.inputLabel}>SERVICE NAME</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. Special Repair" placeholderTextColor="#555D6A" value={customName} onChangeText={setCustomName} />
+                    <TextInput style={s.textInput} placeholder="e.g. Special Repair" placeholderTextColor="#8E9BAE" value={customName} onChangeText={setCustomName} />
                     <Text style={s.inputLabel}>PRICE</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. 150.00" placeholderTextColor="#555D6A" keyboardType="decimal-pad" returnKeyType="done" value={customPrice} onChangeText={setCustomPrice} />
+                    <TextInput style={s.textInput} placeholder="e.g. 150.00" placeholderTextColor="#8E9BAE" keyboardType="decimal-pad" returnKeyType="done" value={customPrice} onChangeText={setCustomPrice} />
 
                     {/* Save to list toggle */}
                     <TouchableOpacity onPress={() => setSaveToList(!saveToList)} style={s.toggleRow} activeOpacity={0.7}>
@@ -851,9 +918,9 @@ export default function TicketScreen() {
                   <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 40, paddingTop: 28 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                     <Text style={s.sheetTitle}>Add Expense</Text>
                     <Text style={s.inputLabel}>DESCRIPTION</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. Gas" placeholderTextColor="#555D6A" value={expName} onChangeText={setExpName} />
+                    <TextInput style={s.textInput} placeholder="e.g. Gas" placeholderTextColor="#8E9BAE" value={expName} onChangeText={setExpName} />
                     <Text style={s.inputLabel}>AMOUNT</Text>
-                    <TextInput style={s.textInput} placeholder="e.g. 45.00" placeholderTextColor="#555D6A" keyboardType="decimal-pad" returnKeyType="done" value={expAmount} onChangeText={setExpAmount} />
+                    <TextInput style={s.textInput} placeholder="e.g. 45.00" placeholderTextColor="#8E9BAE" keyboardType="decimal-pad" returnKeyType="done" value={expAmount} onChangeText={setExpAmount} />
                     <TouchableOpacity onPress={submitExpense} activeOpacity={0.85}>
                       <LinearGradient colors={['#F87171','#C53030']} style={s.submitBtn} start={{x:0,y:0}} end={{x:0,y:1}}>
                         <Text style={s.submitBtnText}>Add Expense</Text>
@@ -878,9 +945,9 @@ export default function TicketScreen() {
               <LinearGradient colors={['#2A2D35','#181A1F']} style={s.miniModal} start={{x:0,y:0}} end={{x:0,y:1}}>
                 <Text style={s.miniModalTitle}>Odometer</Text>
                 <Text style={s.inputLabel}>START</Text>
-                <TextInput style={s.textInput} placeholder="e.g. 45000" placeholderTextColor="#555D6A" keyboardType="number-pad" returnKeyType="done" value={draftOdoStart} onChangeText={setDraftOdoStart} />
+                <TextInput style={s.textInput} placeholder="e.g. 45000" placeholderTextColor="#8E9BAE" keyboardType="number-pad" returnKeyType="done" value={draftOdoStart} onChangeText={setDraftOdoStart} />
                 <Text style={s.inputLabel}>END</Text>
-                <TextInput style={s.textInput} placeholder="e.g. 45120" placeholderTextColor="#555D6A" keyboardType="number-pad" returnKeyType="done" value={draftOdoEnd} onChangeText={setDraftOdoEnd} />
+                <TextInput style={s.textInput} placeholder="e.g. 45120" placeholderTextColor="#8E9BAE" keyboardType="number-pad" returnKeyType="done" value={draftOdoEnd} onChangeText={setDraftOdoEnd} />
                 <TouchableOpacity onPress={() => {
                   const startVal = parseInt(draftOdoStart) || 0;
                   const endVal = parseInt(draftOdoEnd) || 0;
@@ -931,7 +998,7 @@ const s = StyleSheet.create({
   netLabel: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
   netValue: { color: '#E2C275', fontSize: 24, fontWeight: '900', letterSpacing: -0.5 },
 
-  sectionLabel: { color: '#555D6A', fontSize: 11, fontWeight: '800', letterSpacing: 2, paddingHorizontal: 28, marginTop: 24, marginBottom: 16 },
+  sectionLabel: { color: '#A0ADC0', fontSize: 12, fontWeight: '800', letterSpacing: 2, paddingHorizontal: 28, marginTop: 24, marginBottom: 16 },
 
   // Service Cards
   cardOuter: { marginHorizontal: 24, marginBottom: 14, borderRadius: 20, shadowColor: '#000', shadowOffset: {width:0,height:4}, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3 },
@@ -941,7 +1008,7 @@ const s = StyleSheet.create({
   cardPriceBadge: { backgroundColor: '#13151A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderTopWidth: 1, borderTopColor: '#0E1013', borderBottomWidth: 1, borderBottomColor: '#2A2E35' },
   cardPriceText: { color: '#E2C275', fontWeight: '800', fontSize: 15 },
   cardActions: { flexDirection: 'row', alignItems: 'center' },
-  perUnitText: { color: '#555D6A', fontSize: 13, fontWeight: '600' },
+  perUnitText: { color: '#A0ADC0', fontSize: 13, fontWeight: '600' },
   actionBtn: { borderRadius: 10 },
   actionBtnInner: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: '#0E1013', borderBottomWidth: 1, borderBottomColor: '#303540' },
   addonTags: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, gap: 8 },
@@ -950,7 +1017,7 @@ const s = StyleSheet.create({
   notePreview: { color: '#8E9BAE', fontSize: 13, marginTop: 10, fontStyle: 'italic' },
   timeInfo: { color: '#60A5FA', fontSize: 13, fontWeight: '600', marginBottom: 8 },
   timePreview: { color: '#60A5FA', fontSize: 18, fontWeight: '800', textAlign: 'center', marginBottom: 4 },
-  timePreviewSub: { color: '#555D6A', fontSize: 12, fontWeight: '600', textAlign: 'center', marginBottom: 20 },
+  timePreviewSub: { color: '#A0ADC0', fontSize: 12, fontWeight: '600', textAlign: 'center', marginBottom: 20 },
 
   // Expense
   expenseCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 20, borderTopWidth: 1, borderTopColor: '#3A2020', borderBottomWidth: 1, borderBottomColor: '#0E1013' },
@@ -1013,8 +1080,9 @@ const s = StyleSheet.create({
   // CSV Export & OTA
   exportBtnInner: { flexDirection: 'row', paddingVertical: 16, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: '#FFEEB5', borderBottomWidth: 1, borderBottomColor: '#8C741D' },
   exportBtnText: { color: '#2A240A', fontSize: 16, fontWeight: '800' },
-  otaFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, gap: 8 },
-  otaFooterText: { color: '#555D6A', fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  emptyState: { alignItems: 'center', marginHorizontal: 32, marginTop: 8, marginBottom: 12, gap: 8 },
+  emptyTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800', textAlign: 'center' },
+  emptyBody: { color: '#A0ADC0', fontSize: 15, fontWeight: '500', textAlign: 'center', lineHeight: 22 },
 
   // Android-only APK Upgrade Banner
   apkBannerWrap: { marginHorizontal: 20, marginTop: 14, marginBottom: 4 },

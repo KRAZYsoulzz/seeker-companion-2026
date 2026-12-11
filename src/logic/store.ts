@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { sanitizePersisted } from './sanitize';
 
 export interface AddonSelection {
   name: string;
@@ -159,6 +160,7 @@ interface AppState {
   clearScopeElevation: (elevation: ElevationId) => void;
   clearAllScope: () => void;
   replaceScopeElevations: (elevations: ScopeElevations) => void;
+  clearAllLocalData: () => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -318,11 +320,20 @@ export const useAppStore = create<AppState>()(
       clearAllScope: () => set({ scopeElevations: emptyScopeElevations() }),
       replaceScopeElevations: (elevations) => set({
         scopeElevations: {
-          front: elevations.front || [],
-          right: elevations.right || [],
-          back: elevations.back || [],
-          left: elevations.left || [],
+          front: elevations?.front || [],
+          right: elevations?.right || [],
+          back: elevations?.back || [],
+          left: elevations?.left || [],
         },
+      }),
+
+      clearAllLocalData: () => set({
+        days: {},
+        favorites: [],
+        customServices: [],
+        customAddons: [],
+        scopeElevations: emptyScopeElevations(),
+        currentDate: todayStr(),
       }),
     }),
     {
@@ -335,6 +346,17 @@ export const useAppStore = create<AppState>()(
         customAddons: state.customAddons,
         scopeElevations: state.scopeElevations,
       }),
+      merge: (persistedState, currentState) => {
+        const data = sanitizePersisted(persistedState);
+        return {
+          ...currentState,
+          days: data.days,
+          favorites: data.favorites,
+          customServices: data.customServices,
+          customAddons: data.customAddons,
+          scopeElevations: data.scopeElevations,
+        };
+      },
     }
   )
 );

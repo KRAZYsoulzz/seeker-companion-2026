@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { carriers, carrierBillables, BillableStatus } from '../data/carriers';
+import { PrivacyDataButton } from '../components/AboutSheet';
 
 function summarizeCarrier(rules: Record<string, BillableStatus> | undefined) {
   if (!rules) return { yes: 0, total: 0, notes: 0 };
@@ -34,8 +35,12 @@ export default function BillablesScreen() {
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
       {/* Compact Header */}
       <View style={s.header}>
-        <Text style={s.headerLabel}>REFERENCE · {filtered.length} CARRIERS</Text>
-        <Text style={s.headerTitle}>Carrier Rules</Text>
+        <PrivacyDataButton />
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={s.headerLabel}>REFERENCE · {filtered.length} CARRIERS</Text>
+          <Text style={s.headerTitle} accessibilityRole="header">Carrier Rules</Text>
+        </View>
+        <View style={{ width: 38 }} />
       </View>
 
       {/* Compact Search Bar */}
@@ -45,13 +50,14 @@ export default function BillablesScreen() {
           <TextInput
             style={s.searchInput}
             placeholder="Search carriers..."
-            placeholderTextColor="#5E6878"
+            placeholderTextColor="#8E9BAE"
             value={search}
             onChangeText={setSearch}
             returnKeyType="search"
+            accessibilityLabel="Search carriers"
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Clear carrier search">
               <Ionicons name="close-circle" size={18} color="#8E9BAE" />
             </TouchableOpacity>
           )}
@@ -68,7 +74,7 @@ export default function BillablesScreen() {
         {filtered.length === 0 ? (
           <View style={s.emptyState}>
             <Ionicons name="search-outline" size={36} color="#3A404D" />
-            <Text style={s.emptyText}>No carriers match "{search}"</Text>
+            <Text style={s.emptyText} maxFontSizeMultiplier={1.6}>No carriers match “{search}”</Text>
           </View>
         ) : (
           filtered.map((carrier) => {
@@ -81,6 +87,9 @@ export default function BillablesScreen() {
                 <TouchableOpacity
                   onPress={() => setExpandedId(isExpanded ? null : carrier.id)}
                   activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${carrier.name}, ${stats.yes} of ${stats.total} billable`}
+                  accessibilityState={{ expanded: isExpanded }}
                 >
                   <LinearGradient
                     colors={isExpanded ? ['#252A34', '#1E222A'] : ['#242830', '#1B1E25']}
@@ -107,7 +116,7 @@ export default function BillablesScreen() {
                       <Ionicons
                         name={isExpanded ? 'chevron-up' : 'chevron-down'}
                         size={16}
-                        color={isExpanded ? '#E2C275' : '#6B7688'}
+                        color={isExpanded ? '#E2C275' : '#8E9BAE'}
                       />
                     </View>
                   </LinearGradient>
@@ -168,7 +177,7 @@ export default function BillablesScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#13151A' },
 
-  header: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 10, alignItems: 'center' },
+  header: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 10, flexDirection: 'row', alignItems: 'center' },
   headerLabel: { color: '#8E9BAE', fontSize: 11, fontWeight: '700', letterSpacing: 1.4, marginBottom: 2 },
   headerTitle: { color: '#FFFFFF', fontSize: 23, fontWeight: '800', letterSpacing: -0.4 },
 
@@ -193,7 +202,7 @@ const s = StyleSheet.create({
   list: { flex: 1, paddingHorizontal: 18 },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 64, gap: 10 },
-  emptyText: { color: '#6B7688', fontSize: 14, fontWeight: '600' },
+  emptyText: { color: '#A0ADC0', fontSize: 15, fontWeight: '600', textAlign: 'center' },
 
   cardOuter: {
     borderRadius: 15,
