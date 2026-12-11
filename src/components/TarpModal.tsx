@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { computeTarp, TarpAction } from '../logic/tarps';
 import { useAppStore } from '../logic/store';
@@ -93,7 +92,15 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
         {ACTIONS.map(act => {
           const active = action === act;
           return (
-            <TouchableOpacity key={act} onPress={() => handleActionChange(act)} activeOpacity={0.7} style={{ marginBottom: 8 }}>
+            <TouchableOpacity
+              key={act}
+              onPress={() => handleActionChange(act)}
+              activeOpacity={0.7}
+              style={{ marginBottom: 8 }}
+              accessibilityRole="radio"
+              accessibilityLabel={act}
+              accessibilityState={{ selected: active }}
+            >
               <LinearGradient
                 colors={active ? ['#2A2E35', '#1D2027'] : ['#17191E', '#22262D']}
                 style={[s.listOption, active && s.listOptionActive, { paddingVertical: 14 }]}
@@ -117,7 +124,15 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
         {activeCarriers.map(opt => {
           const active = carrierId === opt.id;
           return (
-            <TouchableOpacity key={opt.id} onPress={() => setCarrierId(opt.id)} activeOpacity={0.7} style={{ marginBottom: 8 }}>
+            <TouchableOpacity
+              key={opt.id}
+              onPress={() => setCarrierId(opt.id)}
+              activeOpacity={0.7}
+              style={{ marginBottom: 8 }}
+              accessibilityRole="radio"
+              accessibilityLabel={`${opt.label}. ${opt.desc}`}
+              accessibilityState={{ selected: active }}
+            >
               <LinearGradient
                 colors={active ? ['#2A2E35', '#1D2027'] : ['#17191E', '#22262D']}
                 style={[s.listOption, active && s.listOptionActive]}
@@ -142,7 +157,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
       <Text style={s.label}>SQ FT (OR ENTER L×W)</Text>
       <View style={s.inputWrap}>
         <LinearGradient colors={['#17191E', '#22262D']} style={s.textInputWrapper} start={{x:0,y:0}} end={{x:0,y:1}}>
-          <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#555D6A" keyboardType="number-pad" value={sqftStr} onChangeText={setSqftStr} />
+          <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#8E9BAE" keyboardType="number-pad" value={sqftStr} onChangeText={setSqftStr} accessibilityLabel="Square feet" />
         </LinearGradient>
       </View>
 
@@ -152,7 +167,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
           <Text style={s.label}>LENGTH (FT)</Text>
           <View style={s.inputWrap}>
             <LinearGradient colors={['#17191E', '#22262D']} style={s.textInputWrapper} start={{x:0,y:0}} end={{x:0,y:1}}>
-              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#555D6A" keyboardType="number-pad" value={lengthStr} onChangeText={setLengthStr} />
+              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#8E9BAE" keyboardType="number-pad" value={lengthStr} onChangeText={setLengthStr} accessibilityLabel="Length in feet" />
             </LinearGradient>
           </View>
         </View>
@@ -161,7 +176,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
           <Text style={s.label}>WIDTH (FT)</Text>
           <View style={s.inputWrap}>
             <LinearGradient colors={['#17191E', '#22262D']} style={s.textInputWrapper} start={{x:0,y:0}} end={{x:0,y:1}}>
-              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#555D6A" keyboardType="number-pad" value={widthStr} onChangeText={setWidthStr} />
+              <TextInput style={s.numberInput} placeholder="0" placeholderTextColor="#8E9BAE" keyboardType="number-pad" value={widthStr} onChangeText={setWidthStr} accessibilityLabel="Width in feet" />
             </LinearGradient>
           </View>
         </View>
@@ -173,7 +188,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
           <Text style={[s.label, { color: '#E5C87E' }]}>NO SET INVOICE PRICE (ENTER PAYROLL $)</Text>
           <View style={s.inputWrap}>
             <LinearGradient colors={['#2A2E35', '#1D2027']} style={[s.textInputWrapper, { borderColor: '#E5C87E', borderWidth: 1 }]} start={{x:0,y:0}} end={{x:0,y:1}}>
-              <TextInput style={s.numberInput} placeholder="0.00" placeholderTextColor="#555D6A" keyboardType="decimal-pad" value={customPayStr} onChangeText={setCustomPayStr} />
+              <TextInput style={s.numberInput} placeholder="0.00" placeholderTextColor="#8E9BAE" keyboardType="decimal-pad" value={customPayStr} onChangeText={setCustomPayStr} accessibilityLabel="Custom payroll amount" />
             </LinearGradient>
           </View>
         </View>
@@ -198,7 +213,7 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
               )}
             </>
           ) : (
-            <Text style={s.resultPlaceholder}>Enter values to calculate…</Text>
+            <Text style={s.resultPlaceholder} maxFontSizeMultiplier={1.6}>Enter square feet to calculate.</Text>
           )}
         </LinearGradient>
       </View>
@@ -209,6 +224,9 @@ export default function TarpModal({ onClose, onSaveAddon }: { onClose: () => voi
         disabled={sqftNum <= 0 || (needsCustom && customPay <= 0)}
         onPress={handleAdd}
         activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Add tarp to ticket"
+        accessibilityState={{ disabled: sqftNum <= 0 || (needsCustom && customPay <= 0) }}
       >
         <LinearGradient
           colors={(sqftNum > 0 && (!needsCustom || customPay > 0)) ? ['#E5C87E', '#C4A836'] : ['#2B2F38', '#1D2027']}
@@ -234,7 +252,7 @@ const s = StyleSheet.create({
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#E2C275' },
   listLabel: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', marginBottom: 4 },
   listLabelActive: { color: '#E2C275' },
-  listDesc: { color: '#555D6A', fontSize: 12, fontWeight: '600', lineHeight: 18 },
+  listDesc: { color: '#A0ADC0', fontSize: 13, fontWeight: '600', lineHeight: 18 },
 
   // Inputs
   inputWrap: { borderRadius: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 3, marginBottom: 20 },
@@ -247,13 +265,13 @@ const s = StyleSheet.create({
   resultInner: { padding: 24, borderRadius: 20, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#3A404D', borderBottomWidth: 1, borderBottomColor: '#0E1013' },
   resultLabel: { color: '#8E9BAE', fontSize: 10, fontWeight: '800', letterSpacing: 2, marginBottom: 8 },
   resultAmount: { color: '#E2C275', fontSize: 36, fontWeight: '900', letterSpacing: -1 },
-  resultSub: { color: '#555D6A', fontSize: 13, marginTop: 8, fontWeight: '600' },
-  resultPlaceholder: { color: '#3A404D', fontSize: 15, fontWeight: '600', fontStyle: 'italic' },
+  resultSub: { color: '#A0ADC0', fontSize: 13, marginTop: 8, fontWeight: '600' },
+  resultPlaceholder: { color: '#A0ADC0', fontSize: 15, fontWeight: '600' },
 
   // Button
   addBtnWrap: { borderRadius: 28, shadowColor: '#C4A836', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
   addBtnDisabled: { shadowOpacity: 0, elevation: 0 },
   addBtnInner: { paddingVertical: 16, borderRadius: 28, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#FFEEB5', borderBottomWidth: 1, borderBottomColor: '#8C741D' },
   addBtnText: { color: '#2A240A', fontSize: 17, fontWeight: '800', letterSpacing: 0.5 },
-  addBtnTextDisabled: { color: '#555D6A' },
+  addBtnTextDisabled: { color: '#8E9BAE' },
 });

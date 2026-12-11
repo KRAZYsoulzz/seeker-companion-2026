@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Modal, StyleSheet, KeyboardAvoidingView, Platform, TextInput, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Modal, StyleSheet, KeyboardAvoidingView, Platform, TextInput, Alert, ActivityIndicator } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppStore, computeDayTotals, DayData } from '../logic/store';
+import { PrivacyDataButton } from '../components/AboutSheet';
 
 // ── Date range helpers (week runs Friday–Thursday) ──
 function getWeekRange(offset: number): [string, string] {
@@ -49,6 +50,7 @@ export default function HistoryScreen() {
   const [noteText, setNoteText] = useState('');
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [filter, setFilter] = useState<FilterKey>('week');
+  const [sharing, setSharing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [customStart, setCustomStart] = useState(toISO(new Date()));
   const [customEnd, setCustomEnd] = useState(toISO(new Date()));
@@ -109,15 +111,12 @@ export default function HistoryScreen() {
   const daysWithData = dayEntries.length;
   const avgJobsPerDay = daysWithData > 0 ? totalJobs / daysWithData : 0;
   const netEarnings = totalRevenue - totalExp;
-  const totalMiles = useMemo(() => {
-    if (searchQuery.trim()) {
-      return allTotals.reduce((s, t) => s + t.miles, 0);
-    }
-    return Object.entries(days).reduce((sum, [dateStr, day]) => {
-      if (dateStr < rangeStart || dateStr > rangeEnd) return sum;
-      return sum + (day.odoEnd > day.odoStart ? day.odoEnd - day.odoStart : 0);
-    }, 0);
-  }, [days, rangeStart, rangeEnd, searchQuery, allTotals]);
+  const totalMiles = searchQuery.trim()
+    ? allTotals.reduce((s, t) => s + t.miles, 0)
+    : Object.entries(days).reduce((sum, [dateStr, day]) => {
+        if (dateStr < rangeStart || dateStr > rangeEnd) return sum;
+        return sum + (day.odoEnd > day.odoStart ? day.odoEnd - day.odoStart : 0);
+      }, 0);
 
   // Best/worst day
   let bestDay = { date: '—', amount: 0 };
@@ -135,17 +134,29 @@ export default function HistoryScreen() {
   const viewShotRef = useRef<ViewShot>(null);
 
   const handleShare = async () => {
+    if (sharing) return;
     if (Platform.OS === 'web') {
-      Alert.alert('Mobile Only', 'P&L image sharing is available on the iOS & Android app.');
+      Alert.alert('Mobile Only', 'P&L image sharing is available on the iOS and Android app.');
       return;
     }
+    setSharing(true);
     try {
-      if (viewShotRef.current?.capture) {
-        const uri = await viewShotRef.current.capture();
-        await Sharing.shareAsync(uri, { UTI: 'public.jpeg', mimeType: 'image/jpeg', dialogTitle: 'Share P&L Report' });
+      const available = await Sharing.isAvailableAsync();
+      if (!available) {
+        Alert.alert('Sharing Unavailable', 'Sharing is not available on this device.');
+        return;
       }
-    } catch (error) {
-      console.log('Error sharing:', error);
+      const uri = await viewShotRef.current?.capture?.();
+      if (!uri) {
+        Alert.alert('Share Error', 'Could not create the P&L image. Try again.');
+        return;
+      }
+      await Sharing.shareAsync(uri, { UTI: 'public.jpeg', mimeType: 'image/jpeg', dialogTitle: 'Share P&L Report' });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not share the P&L report.';
+      Alert.alert('Share Error', message);
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -215,7 +226,15 @@ export default function HistoryScreen() {
       const hasMultiDayRange = !!draftStart && !!draftEnd && draftEnd !== draftStart;
 
       days.push(
-        <TouchableOpacity key={dateStr} onPress={handlePress} activeOpacity={0.8} style={s.calCell}>
+        <TouchableOpacity
+          key={dateStr}
+          onPress={handlePress}
+          activeOpacity={0.8}
+          style={s.calCell}
+          accessibilityRole="button"
+          accessibilityLabel={`${dateStr}${isStart ? ', range start' : ''}${isEnd ? ', range end' : ''}`}
+          accessibilityState={{ selected: Boolean(isStart || isEnd) }}
+        >
           {inRange && <View style={s.calRangeBg} />}
           {isStart && hasMultiDayRange && <View style={[s.calRangeBg, { left: '50%', borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }]} />}
           {isEnd && hasMultiDayRange && <View style={[s.calRangeBg, { right: '50%', borderTopRightRadius: 0, borderBottomRightRadius: 0 }]} />}
@@ -254,14 +273,20 @@ export default function HistoryScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingBottom: 160 }}>
         <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 0.9 }} style={{ backgroundColor: '#13151A', paddingBottom: 20 }}>
           <View style={s.header}>
-            <View style={{ width: 44 }} />
+            <PrivacyDataButton />
             <View style={{ flex: 1, alignItems: 'center' }}>
               <Text style={s.headerLabel}>Performance</Text>
-              <Text style={s.headerTitle}>P&L Dashboard</Text>
+              <Text style={s.headerTitle} accessibilityRole="header">P&L Dashboard</Text>
             </View>
-            <TouchableOpacity onPress={handleShare}>
+            <TouchableOpacity
+              onPress={() => { void handleShare(); }}
+              disabled={sharing}
+              accessibilityRole="button"
+              accessibilityLabel="Share profit and loss report"
+              accessibilityState={{ busy: sharing, disabled: sharing }}
+            >
               <LinearGradient colors={['#2A2E35','#1D2027']} style={s.shareBtnInner} start={{x:0,y:0}} end={{x:0,y:1}}>
-                <Ionicons name="share-outline" size={20} color="#E2C275" />
+                {sharing ? <ActivityIndicator color="#E2C275" size="small" /> : <Ionicons name="share-outline" size={20} color="#E2C275" />}
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -270,7 +295,14 @@ export default function HistoryScreen() {
         {/* Filter Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>
           {filters.map((f) => (
-            <TouchableOpacity key={f.key} onPress={() => handleFilterPress(f.key)} activeOpacity={0.8}>
+            <TouchableOpacity
+              key={f.key}
+              onPress={() => handleFilterPress(f.key)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={f.label}
+              accessibilityState={{ selected: filter === f.key }}
+            >
               {filter === f.key ? (
                 <LinearGradient colors={['#17191E','#22262D']} style={s.filterActive} start={{x:0,y:0}} end={{x:0,y:1}}>
                   <Text style={s.filterActiveText}>{f.label}</Text>
@@ -290,17 +322,18 @@ export default function HistoryScreen() {
         {/* Dynamic Search Bar */}
         <View style={{ paddingHorizontal: 24, paddingBottom: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#17191E', borderRadius: 16, borderWidth: 1, borderColor: '#2A2E35', paddingHorizontal: 16 }}>
-            <Ionicons name="search" size={18} color="#555D6A" />
+            <Ionicons name="search" size={18} color="#8E9BAE" />
             <TextInput 
               style={{ flex: 1, height: 48, color: '#FFFFFF', paddingHorizontal: 12, fontSize: 15 }}
               placeholder="Filter by type (e.g. Solo, Tarp)"
-              placeholderTextColor="#555D6A"
+              placeholderTextColor="#8E9BAE"
+              accessibilityLabel="Filter history by service or expense"
               value={searchQuery}
               onChangeText={setSearchQuery}
               clearButtonMode="while-editing"
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Ionicons name="close-circle" size={18} color="#8E9BAE" />
               </TouchableOpacity>
             )}
@@ -378,7 +411,7 @@ export default function HistoryScreen() {
             <LinearGradient colors={['#17191E','#22262D']} style={s.emptyCircle} start={{x:0,y:0}} end={{x:0,y:1}}>
               <Ionicons name="calendar-outline" size={48} color="#2A2F38" />
             </LinearGradient>
-            <Text style={s.emptyText}>No data for this period.</Text>
+            <Text style={s.emptyText} maxFontSizeMultiplier={1.6}>No tickets or expenses in this date range.</Text>
           </View>
         ) : (
           dayEntries.map(([dateStr, day]) => {
@@ -418,7 +451,12 @@ export default function HistoryScreen() {
                           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', marginRight: 10 }}>
                             <Text style={s.claimName} numberOfLines={2}>{item.name}</Text>
                             {hasNotes && (
-                              <TouchableOpacity onPress={() => { setNoteText(item.notes || ''); setNoteModalOpen(true); }} style={s.noteBadge}>
+                              <TouchableOpacity
+                                onPress={() => { setNoteText(item.notes || ''); setNoteModalOpen(true); }}
+                                style={s.noteBadge}
+                                accessibilityRole="button"
+                                accessibilityLabel={`View notes for ${item.name}`}
+                              >
                                 <Ionicons name="chatbubble-ellipses" size={14} color="#60A5FA" />
                               </TouchableOpacity>
                             )}
@@ -453,7 +491,7 @@ export default function HistoryScreen() {
       </ScrollView>
 
       {/* Note Viewer */}
-      <Modal visible={noteModalOpen} transparent animationType="fade">
+      <Modal visible={noteModalOpen} transparent animationType="fade" onRequestClose={() => setNoteModalOpen(false)}>
         <TouchableOpacity style={s.noteModalBg} activeOpacity={1} onPress={() => setNoteModalOpen(false)}>
           <LinearGradient colors={['#2A2D35','#181A1F']} style={s.noteModal} start={{x:0,y:0}} end={{x:0,y:1}}>
               <View style={{ alignItems: 'center', marginBottom: 20 }}>
@@ -470,7 +508,7 @@ export default function HistoryScreen() {
       </Modal>
 
       {/* Custom Date Modal */}
-      <Modal visible={customModalOpen} transparent animationType="slide">
+      <Modal visible={customModalOpen} transparent animationType="slide" onRequestClose={() => setCustomModalOpen(false)}>
         <View style={s.noteModalBg}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1, maxHeight: '100%' }}>
             <LinearGradient colors={['#2A2D35','#181A1F']} style={s.noteModal} start={{x:0,y:0}} end={{x:0,y:1}}>
@@ -480,13 +518,13 @@ export default function HistoryScreen() {
               </View>
               
               <View style={s.calHeader}>
-                <TouchableOpacity onPress={() => changeMonth(-1)} style={s.calNavBtn}>
+                <TouchableOpacity onPress={() => changeMonth(-1)} style={s.calNavBtn} accessibilityRole="button" accessibilityLabel="Previous month">
                   <Ionicons name="chevron-back" size={20} color="#E2C275" />
                 </TouchableOpacity>
                 <Text style={s.calMonthTitle}>
                   {calDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
                 </Text>
-                <TouchableOpacity onPress={() => changeMonth(1)} style={s.calNavBtn}>
+                <TouchableOpacity onPress={() => changeMonth(1)} style={s.calNavBtn} accessibilityRole="button" accessibilityLabel="Next month">
                   <Ionicons name="chevron-forward" size={20} color="#E2C275" />
                 </TouchableOpacity>
               </View>
@@ -507,7 +545,7 @@ export default function HistoryScreen() {
                   style={s.applyBtn} 
                   start={{x:0,y:0}} end={{x:0,y:1}}
                 >
-                  <Text style={[s.applyBtnText, !draftStart && { color: '#555D6A' }]}>Apply Filter</Text>
+                  <Text style={[s.applyBtnText, !draftStart && { color: '#8E9BAE' }]}>Apply Filter</Text>
                 </LinearGradient>
               </TouchableOpacity>
                 <TouchableOpacity onPress={() => setCustomModalOpen(false)} style={[s.noteModalBtn, { marginTop: 12 }]}>
@@ -533,28 +571,28 @@ const s = StyleSheet.create({
   filterActive: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 16, borderTopWidth: 1, borderTopColor: '#0E1013', borderBottomWidth: 1, borderBottomColor: '#303540' },
   filterActiveText: { color: '#E2C275', fontSize: 14, fontWeight: '800' },
   filterInactive: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: '#2A2E35' },
-  filterInactiveText: { color: '#555D6A', fontSize: 14, fontWeight: '700' },
-  rangeLabel: { color: '#555D6A', fontSize: 12, fontWeight: '600', textAlign: 'center', marginBottom: 16 },
+  filterInactiveText: { color: '#A0ADC0', fontSize: 14, fontWeight: '700' },
+  rangeLabel: { color: '#A0ADC0', fontSize: 12, fontWeight: '600', textAlign: 'center', marginBottom: 16 },
 
   // Stat cards
   cardRow: { flexDirection: 'row', paddingHorizontal: 24, gap: 12, marginBottom: 12 },
   cardWrap: { flex: 1, borderRadius: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 8, elevation: 3 },
   statCard: { padding: 16, borderRadius: 20, borderTopWidth: 1, borderTopColor: '#3A404D', borderBottomWidth: 1, borderBottomColor: '#0E1013' },
   statCardInset: { borderTopColor: '#0E1013', borderBottomColor: '#303540' },
-  statLabel: { color: '#8E9BAE', fontSize: 9, fontWeight: '800', letterSpacing: 1.5, marginBottom: 8, lineHeight: 14 },
-  statLabelGreen: { color: '#4ADE80', fontSize: 9, fontWeight: '800', letterSpacing: 1.5, marginBottom: 4 },
-  statLabelRed: { color: '#F87171', fontSize: 9, fontWeight: '800', letterSpacing: 1.5, marginBottom: 4 },
+  statLabel: { color: '#8E9BAE', fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: 8, lineHeight: 15 },
+  statLabelGreen: { color: '#4ADE80', fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: 4 },
+  statLabelRed: { color: '#F87171', fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: 4 },
   statSmallDate: { color: '#8E9BAE', fontSize: 11, fontWeight: '600', marginBottom: 6 },
   statValue: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', letterSpacing: -0.5 },
   statValueGold: { color: '#E2C275', fontSize: 20, fontWeight: '900', letterSpacing: -0.5 },
   statValueGreen: { color: '#4ADE80', fontSize: 18, fontWeight: '900' },
   statValueRed: { color: '#F87171', fontSize: 20, fontWeight: '900', letterSpacing: -0.5 },
 
-  sectionLabel: { color: '#555D6A', fontSize: 11, fontWeight: '800', letterSpacing: 2, paddingHorizontal: 28, marginTop: 20, marginBottom: 16 },
+  sectionLabel: { color: '#A0ADC0', fontSize: 12, fontWeight: '800', letterSpacing: 2, paddingHorizontal: 28, marginTop: 20, marginBottom: 16 },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', marginTop: 40 },
   emptyCircle: { width: 100, height: 100, borderRadius: 50, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: '#0E1013', borderBottomWidth: 1, borderBottomColor: '#303540', marginBottom: 20 },
-  emptyText: { color: '#555D6A', fontSize: 15, fontWeight: '500', textAlign: 'center', lineHeight: 22 },
+  emptyText: { color: '#A0ADC0', fontSize: 15, fontWeight: '500', textAlign: 'center', lineHeight: 22 },
 
   // Day blocks
   dayBlock: { marginHorizontal: 24, marginBottom: 16 },
@@ -591,7 +629,7 @@ const s = StyleSheet.create({
   calNavBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: '#17191E' },
   calMonthTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   calWeekDays: { flexDirection: 'row', marginBottom: 8 },
-  calWeekDayText: { flex: 1, textAlign: 'center', color: '#555D6A', fontSize: 11, fontWeight: '800' },
+  calWeekDayText: { flex: 1, textAlign: 'center', color: '#A0ADC0', fontSize: 11, fontWeight: '800' },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calCell: { width: '14.28%', height: 44, alignItems: 'center', justifyContent: 'center' },
   calDay: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
